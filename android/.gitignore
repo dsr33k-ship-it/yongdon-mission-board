@@ -1,0 +1,21 @@
+# Gradle / Android Studio
+.gradle/
+.idea/
+*.iml
+local.properties
+build/
+app/build/
+captures/
+.cxx/
+*.apk
+*.aab
+
+# 서명 키 — 절대 커밋하지 마세요
+*.keystore
+*.jks
+release.keystore
+key.properties
+
+# OS
+.DS_Store
+Thumbs.db

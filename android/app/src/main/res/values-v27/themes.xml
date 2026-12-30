@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Android 8.1+ : 노란 내비게이션 바에 어두운 아이콘 -->
+    <style name="Theme.Mission" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="colorPrimary">@color/brand_yellow</item>
+        <item name="colorPrimaryDark">@color/brand_yellow</item>
+        <item name="colorAccent">@color/brand_brown</item>
+        <item name="android:windowBackground">@drawable/bg_window</item>
+        <item name="android:statusBarColor">@color/brand_yellow</item>
+        <item name="android:navigationBarColor">@color/brand_yellow</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+
+</resources>

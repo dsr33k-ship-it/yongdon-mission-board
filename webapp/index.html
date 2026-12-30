@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>용돈 미션판</title>
+<meta name="description" content="우리 아이 칭찬·습관·용돈 관리 — 미션 체크, 부모님 승인, 용돈 적립, 보상 타이머">
+
+<meta name="theme-color" content="#FFD43B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="용돈 미션판">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" sizes="512x512" href="./icon-512.png">
+<link rel="icon" type="image/png" href="./icon-192.png">
+
+<!-- 웹 폰트(인터넷이 없으면 시스템 폰트로 자동 대체) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ───────────── 온보딩 ───────────── -->
+  <section id="onboardingView" class="onboarding hidden" aria-label="시작 화면">
+    <div class="ob-card">
+      <div class="ob-logo"><img src="./icon-512.png" alt="용돈 미션판 돼지저금통" width="128" height="128"></div>
+      <h1 class="ob-title">용돈 미션판</h1>
+      <p class="ob-sub">우리 아이 칭찬·습관·용돈 관리</p>
+
+      <!-- 1) 선택 -->
+      <div id="obChoose" class="ob-step">
+        <button type="button" class="btn btn-primary btn-block btn-lg" id="obNewFamilyBtn">새 가족 만들기</button>
+        <button type="button" class="btn btn-soft btn-block btn-lg" id="obJoinFamilyBtn">가족 코드로 참여</button>
+        <p class="ob-hint">가족 코드 하나로 우리 집 기기끼리 미션과 용돈이 이어져요.<br>인터넷이 없어도 이 기기에 안전하게 저장돼요.</p>
+      </div>
+
+      <!-- 2) 새 가족 만들기 -->
+      <div id="obCreate" class="ob-step hidden">
+        <label class="field-label">우리 가족 코드</label>
+        <div class="code-box">
+          <span id="obCodeDisplay" class="code-text">A7K9M2</span>
+          <button type="button" class="icon-btn code-regen" id="obRegenCodeBtn" title="다른 코드로 바꾸기" aria-label="다른 코드로 바꾸기">↻</button>
+        </div>
+        <p class="ob-hint ob-hint-left">이 코드를 다른 기기에 입력하면 같은 미션판을 함께 써요. 메모해 두세요!</p>
+
+        <label class="field-label" for="obChildName">아이 이름 (또는 애칭)</label>
+        <input class="input" id="obChildName" type="text" maxlength="12" placeholder="예: 도현" autocomplete="off">
+
+        <label class="field-label" for="obPin">부모님 PIN (숫자 4자리)</label>
+        <input class="input pin-input" id="obPin" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off">
+
+        <label class="field-label" for="obPinConfirm">부모님 PIN 확인</label>
+        <input class="input pin-input" id="obPinConfirm" type="password" inputmode="numeric" maxlength="4" placeholder="한 번 더 입력" autocomplete="off">
+
+        <p class="ob-error hidden" id="obCreateError"></p>
+        <button type="button" class="btn btn-primary btn-block btn-lg" id="obCreateStartBtn">시작하기</button>
+        <button type="button" class="btn btn-text btn-block" id="obCreateBackBtn">← 이전으로</button>
+      </div>
+
+      <!-- 3) 가족 코드로 참여 -->
+      <div id="obJoin" class="ob-step hidden">
+        <label class="field-label" for="obJoinCode">가족 코드 6자리</label>
+        <input class="input code-input" id="obJoinCode" type="text" maxlength="6" placeholder="예: A7K9M2"
+               autocapitalize="characters" autocomplete="off" spellcheck="false">
+        <p class="ob-error hidden" id="obJoinError"></p>
+        <button type="button" class="btn btn-primary btn-block btn-lg" id="obJoinStartBtn">참여하기</button>
+
+        <div id="obJoinSetup" class="ob-join-setup hidden">
+          <div class="divider"></div>
+          <p class="ob-hint ob-hint-left" id="obJoinSetupHint">이 가족 코드를 찾지 못했어요. 이 코드로 새로 시작해 주세요.</p>
+          <label class="field-label" for="obJoinChildName">아이 이름 (또는 애칭)</label>
+          <input class="input" id="obJoinChildName" type="text" maxlength="12" placeholder="예: 도현" autocomplete="off">
+          <label class="field-label" for="obJoinPin">부모님 PIN (숫자 4자리)</label>
+          <input class="input pin-input" id="obJoinPin" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off">
+          <label class="field-label" for="obJoinPinConfirm">부모님 PIN 확인</label>
+          <input class="input pin-input" id="obJoinPinConfirm" type="password" inputmode="numeric" maxlength="4" placeholder="한 번 더 입력" autocomplete="off">
+          <p class="ob-error hidden" id="obJoinSetupError"></p>
+          <button type="button" class="btn btn-primary btn-block btn-lg" id="obJoinSetupStartBtn">이 코드로 시작하기</button>
+        </div>
+
+        <button type="button" class="btn btn-text btn-block" id="obJoinBackBtn">← 이전으로</button>
+        <p class="ob-hint">이미 쓰고 있는 가족 코드를 입력하면 아이 이름·미션·용돈이 함께 이어져요.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────── 미션판 ───────────── -->
+  <section id="boardView" class="hidden" aria-label="미션판">
+    <header class="topbar">
+      <div class="topbar-row">
+        <div class="brand">
+          <span class="brand-pig" aria-hidden="true">🐷</span>
+          <span class="brand-title">용돈 미션판</span>
+        </div>
+        <button type="button" class="code-chip" id="familyCodeChip" title="가족 코드 복사">
+          가족 코드 <b id="familyCodeText">------</b>
+        </button>
+      </div>
+      <nav class="child-tabs" id="childTabs" aria-label="아이 선택"></nav>
+    </header>
+
+    <main class="content">
+      <div class="date-bar">
+        <button type="button" class="date-nav-btn" id="prevDayBtn" aria-label="이전 날짜">‹</button>
+        <div class="date-label" id="dateLabel">12월 30일 수요일</div>
+        <button type="button" class="date-nav-btn" id="nextDayBtn" aria-label="다음 날짜">›</button>
+        <button type="button" class="today-pill hidden" id="todayBtn">오늘</button>
+      </div>
+
+      <section class="hero">
+        <div class="piggy-card" id="piggyCard" role="button" tabindex="0" aria-label="용돈 내역 보기">
+          <div class="piggy-wrap" id="piggySvgWrap"></div>
+          <div class="piggy-balance-label">돼지저금통 잔액</div>
+          <div class="piggy-balance" id="balanceText">0원</div>
+          <div class="piggy-spent" id="spentText">사용한 돈 0원</div>
+        </div>
+
+        <div class="hero-side">
+          <div class="progress-card">
+            <div class="progress-head">
+              <span class="progress-title">오늘의 미션</span>
+              <span class="progress-count"><b id="doneCount">0</b> / <span id="totalCount">0</span></span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+            <div class="pending-hint" id="pendingHint">아직 확인 대기 중인 미션이 없어요</div>
+            <button type="button" class="btn btn-parent" id="parentBtn">
+              <span>부모님 확인</span>
+              <span class="pending-badge hidden" id="pendingBadge">0</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="timer-card" id="timerCard" aria-label="보상 타이머">
+        <div class="timer-head">
+          <div class="timer-title"><span aria-hidden="true">⏰</span> 보상 시간 · <span id="rewardNameText">유튜브</span></div>
+          <div class="timer-rule" id="timerRuleText">평일 60분 · 주말 90분</div>
+        </div>
+        <div class="timer-body">
+          <div class="timer-readout" id="timerDisplay">60:00</div>
+          <div class="timer-actions">
+            <button type="button" class="btn btn-green btn-sm" id="timerStartBtn" disabled>시작</button>
+            <button type="button" class="btn btn-soft btn-sm" id="timerResetBtn">다시 맞춤</button>
+          </div>
+        </div>
+        <div class="timer-desc" id="timerDesc">공부 미션을 부모님이 승인하면 열려요!</div>
+      </section>
+
+      <section class="missions" id="missionList" aria-live="polite"></section>
+
+      <p class="foot-note">가족 코드 <b id="footCode">------</b> · 이 기기에 자동 저장 · <span id="syncModeText">오프라인 저장 모드</span></p>
+    </main>
+  </section>
+
+</div>
+
+<!-- ───────────── 용돈 내역 모달 ───────────── -->
+<div class="modal" id="moneyModal" aria-hidden="true">
+  <div class="modal-backdrop" data-close="moneyModal"></div>
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h2 class="sheet-title" id="moneyModalTitle">용돈 내역</h2>
+      <button type="button" class="close-btn" data-close="moneyModal" aria-label="닫기">✕</button>
+    </div>
+    <div class="money-summary">
+      <div class="money-summary-item"><span>잔액</span><b id="moneyBalance">0원</b></div>
+      <div class="money-summary-item"><span>받은 돈</span><b id="moneyEarned" class="plus">0원</b></div>
+      <div class="money-summary-item"><span>사용한 돈</span><b id="moneySpent" class="minus">0원</b></div>
+    </div>
+
+    <form class="spend-form" id="spendForm">
+      <div class="spend-row">
+        <input class="input" id="spendAmount" type="number" inputmode="numeric" min="1" placeholder="금액 (원)" required>
+        <input class="input" id="spendMemo" type="text" maxlength="24" placeholder="무엇에 썼나요? (예: 문구점)">
+      </div>
+      <button class="btn btn-orange btn-block btn-sm" type="submit">사용한 돈 기록하기</button>
+    </form>
+
+    <div class="ledger-list" id="ledgerList"></div>
+  </div>
+</div>
+
+<!-- ───────────── 아이 추가 모달 ───────────── -->
+<div class="modal" id="addChildModal" aria-hidden="true">
+  <div class="modal-backdrop" data-close="addChildModal"></div>
+  <div class="sheet sheet-small">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h2 class="sheet-title">아이 추가</h2>
+      <button type="button" class="close-btn" data-close="addChildModal" aria-label="닫기">✕</button>
+    </div>
+    <p class="sheet-desc">형제·자매는 아이마다 미션·잔액·보상 타이머가 따로 관리돼요. (최대 5명)</p>
+    <label class="field-label" for="addChildName">아이 이름 (또는 애칭)</label>
+    <input class="input" id="addChildName" type="text" maxlength="12" placeholder="예: 지민" autocomplete="off">
+    <p class="ob-error hidden" id="addChildError"></p>
+    <button type="button" class="btn btn-primary btn-block btn-lg" id="addChildConfirmBtn">추가하기</button>
+  </div>
+</div>
+
+<!-- ───────────── 부모님 PIN 입력 모달 ───────────── -->
+<div class="modal" id="pinModal" aria-hidden="true">
+  <div class="modal-backdrop" data-close="pinModal"></div>
+  <div class="sheet sheet-small pin-sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h2 class="sheet-title">부모님 확인</h2>
+      <button type="button" class="close-btn" data-close="pinModal" aria-label="닫기">✕</button>
+    </div>
+    <p class="sheet-desc" id="pinDesc">부모님만 들어올 수 있어요. PIN 4자리를 눌러 주세요.</p>
+    <div class="pin-dots" id="pinDots">
+      <span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span>
+    </div>
+    <div class="keypad" id="pinKeypad">
+      <button type="button" data-key="1">1</button>
+      <button type="button" data-key="2">2</button>
+      <button type="button" data-key="3">3</button>
+      <button type="button" data-key="4">4</button>
+      <button type="button" data-key="5">5</button>
+      <button type="button" data-key="6">6</button>
+      <button type="button" data-key="7">7</button>
+      <button type="button" data-key="8">8</button>
+      <button type="button" data-key="9">9</button>
+      <button type="button" data-key="clear" class="key-soft">지움</button>
+      <button type="button" data-key="0">0</button>
+      <button type="button" data-key="back" class="key-soft" aria-label="지우기">⌫</button>
+    </div>
+  </div>
+</div>
+
+<!-- ───────────── 부모님 확인 패널 ───────────── -->
+<div class="modal" id="parentModal" aria-hidden="true">
+  <div class="modal-backdrop" data-close="parentModal"></div>
+  <div class="sheet sheet-tall">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h2 class="sheet-title">부모님 확인</h2>
+      <button type="button" class="close-btn" data-close="parentModal" aria-label="닫기">✕</button>
+    </div>
+    <div class="parent-date-chip" id="parentDateLabel">12월 30일 수요일</div>
+
+    <div class="parent-scroll">
+
+      <section class="panel-card">
+        <div class="panel-row">
+          <div class="panel-label">부모님 PIN</div>
+          <div class="pin-view">
+            <span class="pin-value" id="pinValue">••••</span>
+            <button type="button" class="icon-btn eye-btn" id="pinEyeBtn" aria-label="PIN 보기" title="PIN 보기">👁</button>
+            <button type="button" class="btn btn-soft btn-sm" id="pinChangeToggleBtn">변경</button>
+          </div>
+        </div>
+        <div class="pin-change hidden" id="pinChangeForm">
+          <input class="input pin-input" id="pinNewInput" type="password" inputmode="numeric" maxlength="4" placeholder="새 PIN 4자리" autocomplete="off">
+          <input class="input pin-input" id="pinNewConfirm" type="password" inputmode="numeric" maxlength="4" placeholder="새 PIN 확인" autocomplete="off">
+          <button type="button" class="btn btn-primary btn-sm" id="pinSaveBtn">저장</button>
+        </div>
+      </section>
+
+      <section class="panel-card" id="pendingSection">
+        <div class="panel-head">
+          <h3 class="panel-title">확인 대기 <span class="count-chip" id="pendingCountChip">0</span></h3>
+          <button type="button" class="btn btn-green btn-sm hidden" id="approveAllBtn">한번에 승인</button>
+        </div>
+        <div class="pending-list" id="pendingList"></div>
+      </section>
+
+      <section class="panel-card" id="approvedSection">
+        <div class="panel-head">
+          <h3 class="panel-title">이 날짜 승인 완료된 미션 <span class="count-chip" id="approvedCountChip">0</span></h3>
+        </div>
+        <div class="approved-list" id="approvedList"></div>
+      </section>
+
+      <section class="panel-card">
+        <div class="panel-head">
+          <h3 class="panel-title">미션 관리 · <span id="manageChildName">-</span></h3>
+          <button type="button" class="btn btn-primary btn-sm" id="addQuestBtn">+ 미션 추가</button>
+        </div>
+        <div class="manage-list" id="manageQuestList"></div>
+      </section>
+
+      <section class="panel-card">
+        <h3 class="panel-title">보상 타이머</h3>
+        <label class="field-label" for="rewardNameInput">보상 이름</label>
+        <input class="input" id="rewardNameInput" type="text" maxlength="10" placeholder="예: 유튜브, 게임, 자유시간">
+        <div class="reward-mins">
+          <div class="min-field">
+            <label class="field-label" for="rewardMinInput">평일(분)</label>
+            <input class="input min-input" id="rewardMinInput" type="number" min="5" max="180" inputmode="numeric">
+          </div>
+          <div class="min-field">
+            <label class="field-label" for="rewardMinWeekendInput">주말(분)</label>
+            <input class="input min-input" id="rewardMinWeekendInput" type="number" min="5" max="180" inputmode="numeric">
+          </div>
+          <button type="button" class="btn btn-primary btn-sm reward-save" id="saveRewardBtn">저장</button>
+        </div>
+      </section>
+
+      <section class="panel-card">
+        <h3 class="panel-title">아이 설정 · <span id="childSettingsName">-</span></h3>
+        <div class="child-name-row">
+          <input class="input" id="childNameInput" type="text" maxlength="12" aria-label="아이 이름">
+          <button type="button" class="btn btn-soft btn-sm" id="saveChildNameBtn">이름 저장</button>
+        </div>
+        <div class="notify-row">
+          <span class="notify-status" id="notifyStatus">알림: 꺼짐</span>
+          <div class="notify-actions">
+            <button type="button" class="btn btn-soft btn-sm" id="notifyBtn">알림 켜기</button>
+            <button type="button" class="btn btn-soft btn-sm" id="notifyTestBtn">알림 테스트</button>
+          </div>
+        </div>
+        <div class="family-row">
+          <span>가족 코드 <b id="parentCodeText">------</b></span>
+          <button type="button" class="btn btn-soft btn-sm" id="copyCodeBtn2">복사</button>
+        </div>
+        <button type="button" class="btn btn-danger-soft btn-block btn-sm" id="deleteFamilyBtn">가족 데이터 삭제 (모든 기록 지우기)</button>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<!-- ───────────── 미션 추가/수정 모달 ───────────── -->
+<div class="modal" id="questModal" aria-hidden="true">
+  <div class="modal-backdrop" data-close="questModal"></div>
+  <div class="sheet sheet-small">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h2 class="sheet-title" id="questModalTitle">미션 추가</h2>
+      <button type="button" class="close-btn" data-close="questModal" aria-label="닫기">✕</button>
+    </div>
+    <label class="field-label" for="questTitleInput">미션 이름</label>
+    <input class="input" id="questTitleInput" type="text" maxlength="24" placeholder="예: 책 10분 읽기" autocomplete="off">
+
+    <div class="quest-form-row">
+      <div class="q-field">
+        <label class="field-label" for="questWonInput">금액 (원)</label>
+        <input class="input" id="questWonInput" type="number" min="0" max="100000" step="10" inputmode="numeric" placeholder="100">
+      </div>
+      <div class="q-field">
+        <label class="field-label" for="questGroupSelect">시간대</label>
+        <select class="input" id="questGroupSelect">
+          <option value="morning">아침</option>
+          <option value="study" selected>공부</option>
+          <option value="evening">저녁</option>
+          <option value="etc">기타</option>
+        </select>
+      </div>
+    </div>
+
+    <label class="check-row" for="questTimerCheck">
+      <input type="checkbox" id="questTimerCheck">
+      <span>이 미션을 승인하면 보상 타이머 열기</span>
+    </label>
+
+    <p class="ob-error hidden" id="questFormError"></p>
+    <button type="button" class="btn btn-primary btn-block btn-lg" id="questSaveBtn">저장</button>
+    <button type="button" class="btn btn-danger-soft btn-block btn-sm hidden" id="questDeleteBtn">이 미션 삭제</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="big-pop" id="bigPop" aria-hidden="true">
+  <div class="big-pop-icon" id="bigPopIcon">🎉</div>
+  <div class="big-pop-text" id="bigPopText">승인 완료!</div>
+</div>
+<div class="confetti-layer" id="confettiLayer" aria-hidden="true"></div>
+
+<script src="./firebase-config.js"></script>
+<script src="./sync.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>
