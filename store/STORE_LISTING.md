@@ -1,6 +1,7 @@
 # Google Play 스토어 등록 문서 — 용돈 미션판
 
 > 버전 `1.0.0` (versionCode 1) · 패키지명 `com.yongdonmission.app` · 무료 · 광고 없음 · 인앱결제 없음
+> **v1.1 추가 기능**: 📅 월간 '참 잘했어요' 도장 달력 · 🎯 장난감 목표 게이지 & 🎟️ 보상 쿠폰함 · ⭐ 빠른 보너스/차감 한 줄 메모
 
 ---
 
@@ -15,7 +16,7 @@
 | 연령 등급 (IARC 설문 기준 예상) | 전체 이용가 (만 3세 이상) — 아래 설문 답변 참고 |
 | 지원 언어 | 한국어 (ko) |
 | 문의 이메일 | dsr33k@gmail.com |
-| 개인정보처리방침 URL | `legal/privacy-policy.html` 을 GitHub Pages(또는 Netlify)로 공개한 주소 (아래 6번 참고) |
+| 개인정보처리방침 URL | **https://dsr33k-ship-it.github.io/yongdon-mission-board/privacy-policy.html** (GitHub Pages 공개 완료) |
 
 ### 짧은 설명 글자 수 확인
 
@@ -44,6 +45,10 @@
 · 분홍 유리 돼지저금통 — 잔액과 사용한 돈을 한눈에 보고, 날짜별 용돈내역을 확인하세요. 사용한 돈도 직접 기록할 수 있습니다.
 · 형제·자매 다자녀 지원 — 아이를 최대 5명까지 추가해 아이마다 미션·잔액·용돈내역·보상 타이머를 따로 관리할 수 있어요.
 · 날짜 이동 — 어제·그제 미션도 돌아가며 승인할 수 있고, 자정이 지나면 오늘의 미션판이 새로 시작됩니다.
+· 참 잘했어요 도장 달력 — 한 달 동안의 미션을 달력으로 한눈에! 미션을 모두 끝낸 날은 황금 별, 일부만 끝낸 날은 체크 도장과 비율(3/6)이 찍히고, "이번 달 성공 n일 · 완료 미션 총 m개"를 요약해 보여 줍니다. 날짜를 누르면 그 날의 미션판으로 바로 이동해요.
+· 장난감 목표 게이지 — 사고 싶은 목표(예: 레고 세트 20,000원)를 정하면 돼지저금통 잔액만큼 게이지가 차오르고, 목표를 채우면 축하 화면이 나타납니다.
+· 보상 쿠폰함 — 유튜브 30분권, 저녁 메뉴 선택권, 늦잠 쿠폰 같은 쿠폰을 부모님이 발급하고, 아이가 사용 요청을 보내면 부모님이 승인·거절합니다. 발급과 사용 내역도 차곡차곡 남아요.
+· 빠른 보너스 / 차감 — 미션과 별개로 칭찬 보너스(+100, +500, +1000…)나 차감(-100, -500…)을 한 줄 메모와 함께 바로 반영합니다. 용돈내역에서 파랑(+)·빨강(-)으로 구분돼요.
 · 홈 화면 위젯 — 돼지저금통 잔액과 오늘의 확인 대기·완료 개수를 홈 화면에서 바로 볼 수 있어요.
 · 가족 코드 동기화 — 같은 가족 코드를 입력한 기기끼리 실시간으로 미션·승인·잔액이 맞춰집니다. (인터넷이 없어도 이 기기에 안전하게 저장)
 
@@ -65,7 +70,7 @@
 
 ### 긴 설명 글자 수 확인
 
-**1,387자** (4,000자 이내 ✓)
+**1,858자** (4,000자 이내 ✓ — v1.1 신규 기능 4줄 포함)
 
 ---
 
@@ -75,7 +80,7 @@
 |---|---|---|---|
 | 앱 아이콘 | 512×512 PNG (32비트, 알파 허용) | `store/icon-512x512.png` | ✅ 512×512 PNG |
 | 그래픽 이미지 (Feature graphic) | 1024×500 PNG/JPEG | `store/feature-graphic-1024x500.png` | ✅ 1024×500 PNG |
-| 휴대폰 스크린샷 | 2~8장, 각 변 320~3840px | `store/screenshots/` | ✅ 5장 (780×1688 px, 390×844 @2x) |
+| 휴대폰 스크린샷 | 2~8장, 각 변 320~3840px | `store/screenshots/` | ✅ 8장 (780×1688 px, 390×844 @2x) |
 | 태블릿 스크린샷 | 선택 | — | 필요 시 반응형 화면(최대 폭 760px 중앙 정렬)으로 추가 촬영 가능 |
 
 ### 스크린샷 목록 (Play Console 표시 순서 추천)
@@ -85,6 +90,9 @@
 3. `03-parent-pin-masked.png` — 부모님 확인 패널: PIN `••••` 가림 + 눈 아이콘·변경, 확인 대기 승인/반려/한번에 승인, 미션 관리
 4. `04-money-ledger.png` — 용돈 내역: 잔액·받은 돈·사용한 돈, 날짜별 내역(최근 날짜 펼침), 사용 기록
 5. `05-pin-keypad.png` — 부모님 확인 PIN 키패드 화면
+6. `06-calendar-stamps.png` — 월간 '참 잘했어요' 도장 달력: 황금 별(전체 완료)·체크 도장+비율(일부 완료)·요약 카드
+7. `07-coupons-goal.png` — 보상 쿠폰함 + 장난감 목표 게이지(달성 축하) + 쿠폰 발급/사용 내역
+8. `08-bonus-deduct.png` — 부모님 확인 패널의 빠른 보너스/차감(+·- 버튼, 금액, 한 줄 메모) 입력 화면
 
 ---
 
@@ -124,16 +132,16 @@
 
 ---
 
-## 6. 개인정보처리방침 공개 주소 만들기 (무료)
+## 6. 개인정보처리방침 공개 주소 (완료)
 
-Play Console 은 개인정보처리방침 **공개 URL**을 요구합니다. 가장 간단한 무료 방법:
+Play Console 은 개인정보처리방침 **공개 URL**을 요구합니다. **v1.1에서 GitHub Pages 무료 배포로 이미 공개했습니다:**
 
-1. GitHub 에 새 공개 저장소(예: `yongdon-mission-legal`)를 만듭니다.
-2. `legal/privacy-policy.html` 을 `index.html` 로 이름을 바꿔 올립니다(또는 그대로 올리고 URL에 파일명 포함).
-3. 저장소 → **Settings → Pages → Branch: main / root** 저장 → 몇 분 뒤 주소 생성:
-   `https://<아이디>.github.io/yongdon-mission-legal/`
-4. 이 주소를 Play Console 의 **개인정보처리방침 URL** 과 스토어 등록정보에 입력합니다.
-   (웹앱을 Netlify에 배포한 경우에는 웹앱 사이트 안에 `legal/` 폴더째 올려 `https://<사이트>/legal/privacy-policy.html` 로 써도 됩니다.)
+- **개인정보처리방침 URL**: `https://dsr33k-ship-it.github.io/yongdon-mission-board/privacy-policy.html`
+- **웹앱 URL**: `https://dsr33k-ship-it.github.io/yongdon-mission-board/`
+- 저장소: `https://github.com/dsr33k-ship-it/yongdon-mission-board` (public)
+
+배포 방식: `main` 브랜치에 push 되면 루트의 `.github/workflows/deploy-pages.yml` 가 `webapp/` 전체를 사이트 루트로, `legal/privacy-policy.html` 을 `/privacy-policy.html` 로 함께 올립니다.
+(`legal/privacy-policy.html` 의 내용을 고쳐 commit·push 하면 몇 분 뒤 같은 주소에 자동 반영됩니다.)
 
 ---
 
@@ -161,16 +169,16 @@ Play Console 은 개인정보처리방침 **공개 URL**을 요구합니다. 가
 - [ ] 짧은 설명·긴 설명 (2번 그대로 복사)
 - [ ] 앱 아이콘 512×512: `store/icon-512x512.png`
 - [ ] 그래픽 이미지: `store/feature-graphic-1024x500.png`
-- [ ] 스크린샷 5장: `store/screenshots/01~05*.png`
+- [ ] 스크린샷 8장: `store/screenshots/01~08*.png` (Play Console 스크린샷은 최대 8장까지 등록 가능)
 
 ### D. AAB 빌드 & 업로드
 - [ ] 업로드 키스토어 생성 (`android/README.md` 의 '릴리스 서명 준비')
-- [ ] GitHub 저장소(new!)에 `android/` 폴더 push
+- [x] GitHub 공개 저장소 `yongdon-mission-board` 생성 + push 완료 (`android/` 포함)
 - [ ] 저장소 Secrets 4개 등록: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`
 - [ ] Actions → **Build release AAB** → Run workflow → Artifacts 에서 `app-release.aab` 다운로드
 - [ ] Play Console → **테스트 → 비공개 테스트 → 새 트랙 만들기 → 새 버전 만들기 → AAB 업로드**
 - [ ] Play App Signing 사용 설정(기본값 그대로 진행)
-- [ ] 웹앱(webapp/)을 배포한 주소가 `gradle.properties` 의 `YONGGON_WEB_URL` 과 같은지 확인
+- [ ] 웹앱(webapp/)을 배포한 주소가 `gradle.properties` 의 `YONGGON_WEB_URL` 과 같은지 확인 (v1.1에서 GitHub Pages 주소로 업데이트 완료)
 
 ### E. 비공개 테스트 12명 · 14일
 - [ ] 테스터용 이메일 12개(가족·지인·서로 다른 Google 계정 권장)를 **테스터 목록**에 추가
@@ -189,7 +197,20 @@ Play Console 은 개인정보처리방침 **공개 URL**을 요구합니다. 가
 
 ---
 
-## 8. 릴리스 노트 초안 (1.0.0)
+## 8. 릴리스 노트
+
+### v1.1.0 (v1.1 풀옵션 업데이트)
+
+```text
+용돈 미션판 v1.1 업데이트!
+· 📅 참 잘했어요 도장 달력 — 한 달 미션을 달력으로! 모두 끝낸 날은 황금 별, 일부는 체크 도장(3/6)
+· 🎯 장난감 목표 게이지 — 사고 싶은 목표 금액까지 차오르는 게이지와 달성 축하
+· 🎟️ 보상 쿠폰함 — 유튜브 30분권·저녁 메뉴 선택권·늦잠 쿠폰 발급, 사용 요청 → 부모님 승인/거절
+· ⭐ 빠른 보너스/차감 — 한 줄 메모와 함께 보너스(+)·차감(-)을 바로 반영
+· 날짜 칸을 누르면 그 날의 미션판으로 바로 이동
+```
+
+### v1.0.0 (첫 출시)
 
 ```text
 용돈 미션판 첫 출시!

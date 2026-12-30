@@ -4,3 +4,7 @@ Thumbs.db
 
 # local
 *.log
+
+# Python
+__pycache__/
+*.pyc

@@ -4,7 +4,7 @@ plugins {
 }
 
 // WebView 에 띄울 웹앱 주소 (gradle.properties 의 YONGGON_WEB_URL 또는 -PYONGGON_WEB_URL=...)
-def webUrl = (project.findProperty("YONGGON_WEB_URL") ?: "https://yongdon-mission.netlify.app/").toString()
+def webUrl = (project.findProperty("YONGGON_WEB_URL") ?: "https://dsr33k-ship-it.github.io/yongdon-mission-board/").toString()
 
 android {
     namespace 'com.yongdonmission.app'

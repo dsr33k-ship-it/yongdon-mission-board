@@ -1032,6 +1032,327 @@ button { cursor: pointer; }
   100% { transform: translateY(105vh) rotate(540deg); opacity: 0.85; }
 }
 
+/* ───────────── 빠른 버튼 (달력 · 쿠폰함) ───────────── */
+.quick-row { display: flex; gap: 8px; margin: 0 0 10px; }
+.quick-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 10px;
+  background: #FFFFFF;
+  border: 2px solid var(--yellow-line);
+  border-radius: 15px;
+  box-shadow: 0 3px 0 rgba(224, 168, 0, 0.2);
+  font-weight: 800;
+  font-size: 13.5px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.quick-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(224, 168, 0, 0.2); }
+.quick-btn .quick-emoji { font-size: 17px; line-height: 1; }
+.quick-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--coral);
+  color: #FFFFFF;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+/* ───────────── 장난감 목표 게이지 ───────────── */
+.goal-card {
+  margin-top: 10px;
+  background: linear-gradient(160deg, #FFFFFF 0%, #F3F9FF 100%);
+  border: 3px solid #BBD9FF;
+  border-radius: 22px;
+  padding: 12px 14px;
+  box-shadow: 0 3px 0 rgba(43, 125, 233, 0.18);
+}
+.goal-card.achieved {
+  border-color: #FFC61A;
+  background: linear-gradient(160deg, #FFFBE6 0%, #FFF1BF 100%);
+  box-shadow: 0 3px 0 rgba(224, 168, 0, 0.3);
+}
+.goal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.goal-title { font-weight: 800; font-size: 14px; color: var(--ink); }
+.goal-pct { font-family: var(--font-title); font-weight: 400; font-size: 18px; color: var(--blue); }
+.goal-card.achieved .goal-pct { color: var(--yellow-deep); }
+.coupon-goal.achieved .goal-pct { color: var(--yellow-deep); }
+.goal-name {
+  font-family: var(--font-title);
+  font-weight: 400;
+  font-size: 20px;
+  color: var(--ink);
+  margin-top: 2px;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.goal-track {
+  height: 14px;
+  border-radius: 999px;
+  background: #E7F1FF;
+  border: 2px solid #BBD9FF;
+  overflow: hidden;
+  margin-top: 6px;
+}
+.goal-card.achieved .goal-track { background: #FFF3BF; border-color: #F2D98A; }
+.coupon-goal.achieved .goal-track { background: #FFF3BF; border-color: #F2D98A; }
+.goal-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #5EA8FF 0%, #2B7DE9 100%);
+  transition: width 0.4s ease;
+}
+.goal-card.achieved .goal-fill { background: linear-gradient(90deg, #FFD43B 0%, #FF922B 100%); }
+.coupon-goal.achieved .goal-fill { background: linear-gradient(90deg, #FFD43B 0%, #FF922B 100%); }
+.goal-figures {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink-soft);
+  margin-top: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.goal-achieved {
+  margin-top: 6px;
+  font-weight: 800;
+  font-size: 13.5px;
+  color: #8A5A00;
+  background: #FFF3BF;
+  border: 2px solid #F5D668;
+  border-radius: 12px;
+  padding: 7px 10px;
+  text-align: center;
+}
+.goal-empty { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+
+/* ───────────── 월간 '참 잘했어요' 도장 달력 ───────────── */
+.sheet-cal { max-width: 500px; }
+.cal-nav { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 2px 0 8px; }
+.cal-month {
+  font-family: var(--font-title);
+  font-weight: 400;
+  font-size: 22px;
+  color: var(--ink);
+  min-width: 140px;
+  text-align: center;
+}
+.cal-summary {
+  background: var(--yellow-soft);
+  border: 2px solid var(--yellow-line);
+  border-radius: 14px;
+  padding: 9px 10px;
+  text-align: center;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ink-soft);
+  margin-bottom: 8px;
+}
+.cal-summary b { font-family: var(--font-title); font-weight: 400; font-size: 18px; color: var(--ink); }
+.cal-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 4px; }
+.cal-weekdays span { text-align: center; font-size: 12px; font-weight: 800; color: var(--ink-soft); padding: 3px 0; }
+.cal-weekdays .sun { color: var(--coral); }
+.cal-weekdays .sat { color: var(--blue); }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 62px;
+  padding: 4px 2px 3px;
+  background: #FFFFFF;
+  border: 2px solid var(--yellow-line);
+  border-radius: 12px;
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 12px;
+  gap: 1px;
+}
+.cal-cell.blank { background: transparent; border: none; box-shadow: none; pointer-events: none; }
+.cal-cell.today { border-color: var(--orange); box-shadow: 0 0 0 2px rgba(255, 146, 43, 0.3); background: #FFF9F0; }
+.cal-cell.future { opacity: 0.35; }
+.cal-cell:active:not(.blank):not(.future) { transform: translateY(1px); }
+.cal-day { font-size: 12px; line-height: 1.2; }
+.cal-cell.status-full { background: #FFFBE6; border-color: #FFD43B; }
+.cal-cell.status-partial { background: #F1FAF3; border-color: #8FD6A3; }
+.cal-stamp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 18px;
+  line-height: 1;
+  min-height: 28px;
+}
+.cal-stamp.stamp-full {
+  background: radial-gradient(circle at 35% 30%, #FFF3BF 0%, #FFD43B 70%);
+  border: 2px solid #E0A800;
+  box-shadow: 0 2px 0 rgba(224, 168, 0, 0.35);
+}
+.cal-stamp.stamp-partial {
+  background: #E9F8EC;
+  border: 2px solid var(--green);
+  color: var(--green);
+  font-size: 15px;
+  font-weight: 800;
+}
+.cal-ratio { font-size: 10.5px; font-weight: 800; color: var(--ink-soft); line-height: 1; min-height: 11px; }
+.cal-cell.status-full .cal-ratio { color: #8A5A00; }
+.cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.cal-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.cal-legend i {
+  font-style: normal;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-size: 12px;
+}
+.cal-legend .lg-star { background: #FFE9A3; border: 1.5px solid #E0A800; }
+.cal-legend .lg-partial { background: #E9F8EC; border: 1.5px solid var(--green); color: var(--green); font-weight: 800; }
+.cal-legend .lg-none { background: #FFFFFF; border: 1.5px solid var(--yellow-line); }
+
+/* ───────────── 보상 쿠폰함 ───────────── */
+.sheet-tall-ish { max-height: 88dvh; }
+.coupon-goal {
+  background: linear-gradient(160deg, #FFFFFF 0%, #F3F9FF 100%);
+  border: 2px solid #BBD9FF;
+  border-radius: 16px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  flex-shrink: 0;
+}
+.coupon-goal.achieved { border-color: #FFC61A; background: linear-gradient(160deg, #FFFBE6 0%, #FFF1BF 100%); }
+.coupon-goal .goal-name { font-size: 18px; }
+.sub-title { font-size: 13.5px; font-weight: 800; color: var(--ink-soft); margin: 10px 2px 6px; }
+.coupon-list, .coupon-log { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.coupon-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #FFFFFF;
+  border: 2px solid var(--yellow-line);
+  border-radius: 14px;
+  padding: 9px 11px;
+}
+.coupon-row.empty { opacity: 0.72; }
+.coupon-info { display: flex; flex-direction: column; min-width: 0; }
+.coupon-name { font-weight: 800; font-size: 14.5px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coupon-count { font-size: 12px; font-weight: 700; color: var(--muted); }
+.coupon-log-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 4px;
+  border-bottom: 1px dashed #F3E6BF;
+}
+.coupon-log-row:last-child { border-bottom: none; }
+.coupon-log-left { display: flex; flex-direction: column; min-width: 0; }
+.coupon-log-name { font-size: 13.5px; font-weight: 800; color: var(--ink); }
+.coupon-log-date { font-size: 11px; font-weight: 700; color: var(--muted); }
+.coupon-log-chip { flex-shrink: 0; font-size: 11.5px; font-weight: 800; padding: 3px 8px; border-radius: 999px; }
+.coupon-log-chip.act-issue { background: var(--blue-soft); color: var(--blue); }
+.coupon-log-chip.act-use { background: var(--green-soft); color: var(--green-lip); }
+.coupon-log-chip.act-request { background: var(--orange-soft); color: var(--orange-lip); }
+.coupon-log-chip.act-deny { background: var(--coral-soft); color: #B42318; }
+
+/* ───────────── 부모님 패널: 보너스 / 차감 ───────────── */
+.panel-sub { margin: 0 0 8px; font-size: 12px; font-weight: 700; color: var(--muted); line-height: 1.45; }
+.bonus-balance { font-size: 12.5px; font-weight: 800; color: var(--ink-soft); margin-bottom: 6px; }
+.bonus-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.bonus-chip {
+  flex: 1 1 auto;
+  min-width: 56px;
+  min-height: 36px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  font-weight: 800;
+  font-size: 13px;
+  border: 2px solid;
+  background: #FFFFFF;
+}
+.bonus-chip.plus { color: var(--blue); border-color: #BBD9FF; background: var(--blue-soft); }
+.bonus-chip.minus { color: var(--coral); border-color: #F6C4C4; background: var(--coral-soft); }
+.bonus-chip.active { border-color: var(--ink); box-shadow: 0 0 0 2px rgba(61, 38, 0, 0.15); }
+.bonus-row { display: flex; gap: 6px; align-items: stretch; margin-bottom: 8px; }
+.kind-toggle {
+  display: flex;
+  flex-shrink: 0;
+  border: 2px solid var(--yellow-line);
+  border-radius: 13px;
+  overflow: hidden;
+  background: #FFFFFF;
+}
+.kind-btn {
+  border: none;
+  background: transparent;
+  padding: 0 10px;
+  min-height: 44px;
+  font-weight: 800;
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.kind-btn.plus.active { background: var(--blue); color: #FFFFFF; }
+.kind-btn.minus.active { background: var(--coral); color: #FFFFFF; }
+.bonus-amount { flex: 1; min-width: 0; }
+.bonus-memo { margin-bottom: 8px; }
+#bonusError { margin: 0 0 8px; }
+
+/* ───────────── 부모님 패널: 장난감 목표 · 쿠폰 관리 ───────────── */
+.goal-form-row { display: flex; gap: 6px; margin-bottom: 8px; }
+.goal-form-row .input:first-child { flex: 1.2; min-width: 0; }
+.goal-form-row .input:last-child { flex: 1; min-width: 0; }
+.goal-btn-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.goal-current { font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.coupon-req-list { margin-bottom: 6px; }
+.coupon-req-head { font-size: 12.5px; font-weight: 800; color: var(--orange-lip); margin: 2px 0; }
+.coupon-req-row, .coupon-manage-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 0;
+  border-bottom: 1px dashed #F3E6BF;
+  flex-wrap: wrap;
+}
+.coupon-req-row:last-child, .coupon-manage-row:last-child { border-bottom: none; }
+.coupon-manage-row .row-actions { flex-wrap: wrap; }
+.coupon-add-row { display: flex; gap: 6px; margin-top: 8px; }
+.coupon-add-row .btn { flex-shrink: 0; }
+
+/* 용돈 내역 태그 (보너스 / 차감) */
+.ledger-tag { flex-shrink: 0; font-size: 10.5px; font-weight: 800; padding: 2px 6px; border-radius: 999px; }
+.ledger-tag.bonus { background: var(--blue-soft); color: var(--blue); }
+.ledger-tag.deduct { background: var(--coral-soft); color: #B42318; }
+
 /* ───────────── 넓은 화면 ───────────── */
 @media (min-width: 720px) {
   .content { padding-left: 18px; padding-right: 18px; }

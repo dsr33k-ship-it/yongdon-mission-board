@@ -12,7 +12,7 @@ Google Play 스토어 정식 출시용 **릴리스 AAB** 를 GitHub Actions 로 
 | compileSdk / targetSdk / minSdk | 34 / 34 / 24 (Android 7.0+) |
 | Gradle / AGP / Kotlin | 8.7 / 8.5.2 / 1.9.24 |
 | JDK | 17 |
-| 웹앱 주소 (기본값) | `https://yongdon-mission.netlify.app/` — `gradle.properties` 의 `YONGGON_WEB_URL` 로 변경 |
+| 웹앱 주소 (기본값) | `https://dsr33k-ship-it.github.io/yongdon-mission-board/` — `gradle.properties` 의 `YONGGON_WEB_URL` 로 변경 |
 | 위젯 데이터 | Firestore REST `yd_family_boards/{가족코드}` (`BoardRepository.kt` 의 `FIREBASE_PROJECT_ID` 확인) |
 | 비용 | 무료 · 광고 없음 · 인앱결제 없음 |
 
@@ -112,10 +112,12 @@ GitHub 저장소 → **Settings → Secrets and variables → Actions → New re
 
 ## 웹앱 주소 바꾸기
 
-`webapp/` 을 Netlify 등에 배포해 주소가 생기면 아래 중 하나로 반영합니다.
+웹앱은 GitHub Pages 에 무료 배포되어 있습니다 — `https://dsr33k-ship-it.github.io/yongdon-mission-board/`
 
-- `gradle.properties` 의 `YONGGON_WEB_URL=https://...` 를 실제 주소로 수정 후 커밋, 또는
+- 주소가 바뀌면 `gradle.properties` 의 `YONGGON_WEB_URL=https://...` 를 실제 주소로 수정 후 커밋, 또는
 - Actions 실행 시 `web_url` 입력란에 주소를 넣기.
+- 저장소 루트의 `.github/workflows/build-release-aab.yml` 이 Actions 탭에 보이는 빌드 워크플로입니다 (`android/` 폴더에서 실행).
+  이 `android/.github/workflows/` 사본은 `android/` 폴더만 따로 저장소로 쓸 때를 위한 것입니다.
 
 ## 로컬에서 빌드 (선택)
 

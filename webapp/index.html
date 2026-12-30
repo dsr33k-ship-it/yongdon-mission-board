@@ -112,6 +112,18 @@
         <button type="button" class="today-pill hidden" id="todayBtn">오늘</button>
       </div>
 
+      <div class="quick-row">
+        <button type="button" class="quick-btn" id="calendarBtn">
+          <span class="quick-emoji" aria-hidden="true">📅</span>
+          <span>참 잘했어요 달력</span>
+        </button>
+        <button type="button" class="quick-btn" id="couponBtn">
+          <span class="quick-emoji" aria-hidden="true">🎟️</span>
+          <span>보상 쿠폰함</span>
+          <b class="quick-badge hidden" id="couponCountBadge">0</b>
+        </button>
+      </div>
+
       <section class="hero">
         <div class="piggy-card" id="piggyCard" role="button" tabindex="0" aria-label="용돈 내역 보기">
           <div class="piggy-wrap" id="piggySvgWrap"></div>
@@ -134,6 +146,18 @@
             </button>
           </div>
         </div>
+      </section>
+
+      <section class="goal-card" id="goalCard" aria-label="장난감 목표">
+        <div class="goal-head">
+          <span class="goal-title"><span aria-hidden="true">🎯</span> 장난감 목표</span>
+          <span class="goal-pct" id="goalPct"></span>
+        </div>
+        <div class="goal-name hidden" id="goalName"></div>
+        <div class="goal-track hidden"><div class="goal-fill" id="goalFill"></div></div>
+        <div class="goal-figures hidden" id="goalFigures"></div>
+        <div class="goal-achieved hidden" id="goalAchieved"></div>
+        <div class="goal-empty" id="goalEmpty">부모님 확인 → 장난감 목표에서 사고 싶은 목표를 정해 보세요!</div>
       </section>
 
       <section class="timer-card" id="timerCard" aria-label="보상 타이머">
@@ -277,6 +301,54 @@
         <div class="approved-list" id="approvedList"></div>
       </section>
 
+      <section class="panel-card" id="bonusSection">
+        <h3 class="panel-title">⭐ 빠른 보너스 / 차감</h3>
+        <p class="panel-sub">미션과 별개로 칭찬 보너스(+)·차감(-)을 한 줄 메모와 함께 바로 반영해요.</p>
+        <div class="bonus-balance" id="bonusBalanceHint">현재 잔액 0원</div>
+        <div class="bonus-quick" id="bonusQuick">
+          <button type="button" class="bonus-chip plus" data-kind="bonus" data-amt="100">+100</button>
+          <button type="button" class="bonus-chip plus" data-kind="bonus" data-amt="500">+500</button>
+          <button type="button" class="bonus-chip plus" data-kind="bonus" data-amt="1000">+1000</button>
+          <button type="button" class="bonus-chip minus" data-kind="deduct" data-amt="100">-100</button>
+          <button type="button" class="bonus-chip minus" data-kind="deduct" data-amt="500">-500</button>
+        </div>
+        <div class="bonus-row">
+          <div class="kind-toggle" id="bonusKindToggle">
+            <button type="button" class="kind-btn plus active" id="bonusKindBonus" data-kind="bonus">+ 보너스</button>
+            <button type="button" class="kind-btn minus" id="bonusKindDeduct" data-kind="deduct">- 차감</button>
+          </div>
+          <input class="input bonus-amount" id="bonusAmountInput" type="number" min="1" max="100000" step="10" inputmode="numeric" placeholder="금액 (원)" aria-label="보너스 또는 차감 금액">
+        </div>
+        <input class="input bonus-memo" id="bonusMemoInput" type="text" maxlength="30" placeholder="한 줄 이유 (예: 정리 스스로 잘해서, 짜증 내서)" autocomplete="off" aria-label="보너스 또는 차감 이유">
+        <p class="ob-error hidden" id="bonusError"></p>
+        <button type="button" class="btn btn-primary btn-block btn-sm" id="bonusSaveBtn">보너스 / 차감 저장</button>
+      </section>
+
+      <section class="panel-card" id="goalSection">
+        <h3 class="panel-title">🎯 장난감 목표 · <span id="goalChildName">-</span></h3>
+        <p class="panel-sub">사고 싶은 목표와 금액을 정하면 돼지저금통 잔액 기준으로 게이지가 채워져요.</p>
+        <div class="goal-form-row">
+          <input class="input" id="goalNameInput" type="text" maxlength="20" placeholder="예: 레고 세트" autocomplete="off" aria-label="장난감 목표 이름">
+          <input class="input" id="goalAmountInput" type="number" min="100" max="10000000" step="100" inputmode="numeric" placeholder="목표 금액 (원)" aria-label="장난감 목표 금액">
+        </div>
+        <div class="goal-btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="goalSaveBtn">목표 저장</button>
+          <button type="button" class="btn btn-soft btn-sm hidden" id="goalClearBtn">목표 지우기</button>
+          <span class="goal-current" id="goalCurrentText">아직 목표가 없어요</span>
+        </div>
+      </section>
+
+      <section class="panel-card" id="couponSection">
+        <h3 class="panel-title">🎟️ 보상 쿠폰 관리 · <span id="couponChildName">-</span></h3>
+        <p class="panel-sub">쿠폰을 발급(+1)하면 아이가 쿠폰함에서 사용 요청을 보낼 수 있어요. 승인하면 1장이 차감되고 내역에 남아요.</p>
+        <div class="coupon-req-list" id="couponReqList"></div>
+        <div class="coupon-manage-list" id="couponManageList"></div>
+        <div class="coupon-add-row">
+          <input class="input" id="couponAddInput" type="text" maxlength="20" placeholder="새 쿠폰 이름 (예: 영화 보기권)" autocomplete="off" aria-label="새 쿠폰 이름">
+          <button type="button" class="btn btn-soft btn-sm" id="couponAddBtn">추가</button>
+        </div>
+      </section>
+
       <section class="panel-card">
         <div class="panel-head">
           <h3 class="panel-title">미션 관리 · <span id="manageChildName">-</span></h3>
@@ -362,6 +434,60 @@
     <p class="ob-error hidden" id="questFormError"></p>
     <button type="button" class="btn btn-primary btn-block btn-lg" id="questSaveBtn">저장</button>
     <button type="button" class="btn btn-danger-soft btn-block btn-sm hidden" id="questDeleteBtn">이 미션 삭제</button>
+  </div>
+</div>
+
+<!-- ───────────── 월간 '참 잘했어요' 도장 달력 모달 ───────────── -->
+<div class="modal" id="calendarModal" aria-hidden="true">
+  <div class="modal-backdrop" data-close="calendarModal"></div>
+  <div class="sheet sheet-cal">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h2 class="sheet-title">📅 참 잘했어요 달력</h2>
+      <button type="button" class="close-btn" data-close="calendarModal" aria-label="닫기">✕</button>
+    </div>
+    <div class="cal-nav">
+      <button type="button" class="date-nav-btn" id="calPrevBtn" aria-label="이전 달">‹</button>
+      <div class="cal-month" id="calMonthLabel">-</div>
+      <button type="button" class="date-nav-btn" id="calNextBtn" aria-label="다음 달">›</button>
+    </div>
+    <div class="cal-summary" id="calSummary">이번 달 성공 <b>0일</b> · 완료 미션 총 <b>0개</b></div>
+    <div class="cal-weekdays">
+      <span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+    <div class="cal-legend">
+      <span><i class="lg-star">⭐</i> 미션 모두 완료</span>
+      <span><i class="lg-partial">✓</i> 일부 완료 (3/6)</span>
+      <span><i class="lg-none"></i> 기록 없음</span>
+    </div>
+  </div>
+</div>
+
+<!-- ───────────── 보상 쿠폰함 모달 ───────────── -->
+<div class="modal" id="couponModal" aria-hidden="true">
+  <div class="modal-backdrop" data-close="couponModal"></div>
+  <div class="sheet sheet-tall-ish">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h2 class="sheet-title" id="couponModalTitle">🎟️ 보상 쿠폰함</h2>
+      <button type="button" class="close-btn" data-close="couponModal" aria-label="닫기">✕</button>
+    </div>
+    <div class="coupon-goal" id="couponGoalBox">
+      <div class="goal-head">
+        <span class="goal-title"><span aria-hidden="true">🎯</span> 장난감 목표</span>
+        <span class="goal-pct" id="cgPct"></span>
+      </div>
+      <div class="goal-name hidden" id="cgName"></div>
+      <div class="goal-track hidden"><div class="goal-fill" id="cgFill"></div></div>
+      <div class="goal-figures hidden" id="cgFigures"></div>
+      <div class="goal-achieved hidden" id="cgAchieved"></div>
+      <div class="goal-empty" id="cgEmpty">부모님 확인 → 장난감 목표에서 사고 싶은 목표를 정해 보세요!</div>
+    </div>
+    <h3 class="sub-title">돈 대신 받는 보상 쿠폰</h3>
+    <div class="coupon-list" id="couponList"></div>
+    <h3 class="sub-title">쿠폰 내역</h3>
+    <div class="coupon-log" id="couponLog"></div>
   </div>
 </div>
 

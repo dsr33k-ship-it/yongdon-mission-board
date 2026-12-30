@@ -16,6 +16,11 @@
   var DEFAULT_REWARD_MIN = 60;          // 평일
   var DEFAULT_REWARD_MIN_WEEKEND = 90;  // 주말
   var CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  var DEFAULT_COUPONS = ["유튜브 30분권", "저녁 메뉴 선택권", "늦잠 쿠폰"];
+  var MAX_COUPONS = 30;
+  var MAX_BONUS = 100000;
+  var GOAL_MIN_WON = 100;
+  var GOAL_MAX_WON = 10000000;
 
   var GROUPS = [
     { id: "morning", label: "아침", emoji: "☀️" },
@@ -69,6 +74,7 @@
     return day === 0 || day === 6;
   }
   function fmtWon(n) { return Number(n || 0).toLocaleString("ko-KR") + "원"; }
+  function fmtNum(n) { return Number(n || 0).toLocaleString("ko-KR"); }
 
   // ───────────────────────────── 상태 ─────────────────────────────
   var realToday = getTodayKey();
@@ -76,6 +82,9 @@
   var pinBuffer = "";
   var pinRevealed = false;
   var editingQuestId = null;
+  var bonusKind = "bonus";   // bonus | deduct
+  var calYear = null;        // 달력에 보고 있는 달 (연)
+  var calMonth = null;       // 달력에 보고 있는 달 (0-based)
   var pendingCreateCode = "";
   var timers = {};             // childId|dateKey -> { running, remainingSec }
   var pendingPushTimers = {};  // childId|dateKey|questId -> timeoutId
@@ -131,6 +140,11 @@
     lsSet(ck(id, "reward_name"), DEFAULT_REWARD_NAME);
     lsSet(ck(id, "reward_min"), String(DEFAULT_REWARD_MIN));
     lsSet(ck(id, "reward_min_weekend"), String(DEFAULT_REWARD_MIN_WEEKEND));
+    lsSet(ck(id, "coupons"), JSON.stringify(DEFAULT_COUPONS.map(function (n, i) {
+      return { id: "cp" + (i + 1), name: n, count: 0 };
+    })));
+    lsSet(ck(id, "coupon_req"), "[]");
+    lsSet(ck(id, "coupon_log"), "[]");
     return id;
   }
 
@@ -195,24 +209,91 @@
       return raw.map(function (it) {
         if (!it || typeof it !== "object") return null;
         if (it.d !== undefined) {
-          return { date: String(it.d || ""), type: it.t === "o" ? "out" : "in", amount: Number(it.a || 0), memo: String(it.m || "") };
+          return { date: String(it.d || ""), type: it.t === "o" ? "out" : "in", amount: Number(it.a || 0), memo: String(it.m || ""), kind: String(it.k || "") };
         }
-        return { date: String(it.date || ""), type: it.type === "out" ? "out" : "in", amount: Number(it.amount || 0), memo: String(it.memo || "") };
+        return { date: String(it.date || ""), type: it.type === "out" ? "out" : "in", amount: Number(it.amount || 0), memo: String(it.memo || ""), kind: String(it.kind || "") };
       }).filter(Boolean);
     } catch (e) { return []; }
   }
-  function pushLedger(childId, type, amount, memo) {
+  function stampNow() {
     var d = new Date();
     var days = ["일", "월", "화", "수", "목", "금", "토"];
-    var dateStr = (d.getMonth() + 1) + "/" + d.getDate() + " " + days[d.getDay()] + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+    return (d.getMonth() + 1) + "/" + d.getDate() + " " + days[d.getDay()] + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+  }
+  function pushLedger(childId, type, amount, memo, kind) {
     var raw = [];
     try {
       var p = JSON.parse(lsGet(ck(childId, "ledger")) || "[]");
       if (Array.isArray(p)) raw = p;
     } catch (e) { raw = []; }
-    raw.unshift({ d: dateStr, t: type === "out" ? "o" : "i", a: Number(amount || 0), m: String(memo || "") });
+    var entry = { d: stampNow(), t: type === "out" ? "o" : "i", a: Number(amount || 0), m: String(memo || "") };
+    if (kind) entry.k = String(kind);
+    raw.unshift(entry);
     if (raw.length > MAX_LEDGER) raw = raw.slice(0, MAX_LEDGER);
     lsSet(ck(childId, "ledger"), JSON.stringify(raw));
+  }
+
+  // 장난감 목표 (아이별)
+  function loadGoal(childId) {
+    var raw = lsGet(ck(childId, "goal"));
+    if (!raw) return null;
+    try {
+      var g = JSON.parse(raw);
+      if (!g || !g.name || !(Number(g.amount) > 0)) return null;
+      return { name: String(g.name), amount: Math.floor(Number(g.amount)) };
+    } catch (e) { return null; }
+  }
+  function saveGoal(childId, goal) {
+    if (!goal) lsRemove(ck(childId, "goal"));
+    else lsSet(ck(childId, "goal"), JSON.stringify({ name: String(goal.name), amount: Math.floor(Number(goal.amount)) }));
+  }
+
+  // 보상 쿠폰 (아이별)
+  function defaultCoupons() {
+    return DEFAULT_COUPONS.map(function (n, i) { return { id: "cp" + (i + 1), name: n, count: 0 }; });
+  }
+  function loadCoupons(childId) {
+    var raw = lsGet(ck(childId, "coupons"));
+    if (raw === null) return defaultCoupons();
+    try {
+      var a = JSON.parse(raw);
+      if (!Array.isArray(a)) return [];
+      return a.filter(function (c) { return c && c.id; }).map(function (c) {
+        return { id: String(c.id), name: String(c.name || ""), count: Math.max(0, parseInt(c.count, 10) || 0) };
+      });
+    } catch (e) { return []; }
+  }
+  function saveCoupons(childId, list) { lsSet(ck(childId, "coupons"), JSON.stringify(list)); }
+  function couponTotalCount(childId) {
+    return loadCoupons(childId).reduce(function (s, c) { return s + (Number(c.count) || 0); }, 0);
+  }
+  function loadCouponRequests(childId) {
+    try {
+      var a = JSON.parse(lsGet(ck(childId, "coupon_req")) || "[]");
+      if (!Array.isArray(a)) return [];
+      return a.filter(function (r) { return r && r.id; }).map(function (r) {
+        return { id: String(r.id), ts: Number(r.ts || 0), d: String(r.d || ""), couponId: String(r.couponId || ""), name: String(r.name || "") };
+      });
+    } catch (e) { return []; }
+  }
+  function saveCouponRequests(childId, list) { lsSet(ck(childId, "coupon_req"), JSON.stringify(list)); }
+  function loadCouponLog(childId) {
+    try {
+      var a = JSON.parse(lsGet(ck(childId, "coupon_log")) || "[]");
+      if (!Array.isArray(a)) return [];
+      return a.filter(function (x) { return x && x.act; }).map(function (x) {
+        return { id: String(x.id || ""), ts: Number(x.ts || 0), d: String(x.d || ""), name: String(x.name || ""), act: String(x.act || ""), memo: String(x.memo || "") };
+      });
+    } catch (e) { return []; }
+  }
+  function pushCouponLog(childId, name, act, memo) {
+    var list = loadCouponLog(childId);
+    list.unshift({
+      id: "cl" + Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36),
+      ts: Date.now(), d: stampNow(), name: String(name || ""), act: String(act || ""), memo: String(memo || "")
+    });
+    if (list.length > 200) list = list.slice(0, 200);
+    lsSet(ck(childId, "coupon_log"), JSON.stringify(list));
   }
 
   // 보상 타이머 설정
@@ -381,6 +462,8 @@
     renderBoard();
     if (isModalOpen("parentModal")) renderParentPanel();
     if (isModalOpen("moneyModal")) renderMoneyModal();
+    if (isModalOpen("calendarModal")) renderCalendar();
+    if (isModalOpen("couponModal")) renderCouponModal();
     syncNativeState();
   }
 
@@ -446,6 +529,12 @@
     $("piggySvgWrap").innerHTML = buildPiggySvg(money, childId);
     $("balanceText").textContent = fmtWon(money);
     $("spentText").textContent = "사용한 돈 " + fmtWon(loadSpentTotal(childId));
+
+    renderGoalCard(childId, money);
+    var couponTotal = couponTotalCount(childId);
+    var couponBadge = $("couponCountBadge");
+    couponBadge.textContent = String(couponTotal);
+    couponBadge.classList.toggle("hidden", couponTotal === 0);
 
     var approved = 0, pending = 0;
     quests.forEach(function (q) {
@@ -735,6 +824,11 @@
     $("pinChangeForm").classList.add("hidden");
     $("pinNewInput").value = "";
     $("pinNewConfirm").value = "";
+    $("bonusAmountInput").value = "";
+    $("bonusMemoInput").value = "";
+    $("bonusError").classList.add("hidden");
+    setBonusKind("bonus");
+    clearBonusChipActive();
     renderParentPanel();
     refreshNotifyStatus();
     openModal("parentModal");
@@ -773,6 +867,9 @@
 
     renderPendingList(childId, pendings);
     renderApprovedList(childId, approveds);
+    renderBonusSection(child);
+    renderGoalSection(child);
+    renderCouponSection(child);
     renderManageList(childId, quests);
   }
 
@@ -954,6 +1051,532 @@
     showToast("아이 이름을 저장했어요");
   }
 
+  // ───────────────────────────── 장난감 목표 게이지 ─────────────────────────────
+  function calcGoalPct(balance, amount) {
+    if (!(amount > 0)) return 0;
+    return Math.max(0, Math.min(100, Math.floor((balance / amount) * 100)));
+  }
+  function applyGoalView(box, els, goal, money) {
+    if (!goal) {
+      box.classList.remove("achieved");
+      els.name.textContent = "";
+      els.name.classList.add("hidden");
+      els.fill.style.width = "0%";
+      els.fill.parentNode.classList.add("hidden");
+      els.figures.textContent = "";
+      els.figures.classList.add("hidden");
+      els.pct.textContent = "";
+      els.achieved.textContent = "";
+      els.achieved.classList.add("hidden");
+      els.empty.classList.remove("hidden");
+      return;
+    }
+    var pct = calcGoalPct(money, goal.amount);
+    var achieved = money >= goal.amount;
+    box.classList.toggle("achieved", achieved);
+    els.empty.classList.add("hidden");
+    els.name.textContent = goal.name;
+    els.name.classList.remove("hidden");
+    els.fill.parentNode.classList.remove("hidden");
+    els.fill.style.width = pct + "%";
+    els.figures.textContent = fmtNum(money) + " / " + fmtWon(goal.amount) + " · " + pct + "%";
+    els.figures.classList.remove("hidden");
+    els.pct.textContent = pct + "%";
+    if (achieved) {
+      els.achieved.textContent = "🎉 목표 달성! " + goal.name + " " + fmtWon(goal.amount) + " 모았어요!";
+      els.achieved.classList.remove("hidden");
+    } else {
+      els.achieved.textContent = "";
+      els.achieved.classList.add("hidden");
+    }
+  }
+  function renderGoalCard(childId, money) {
+    applyGoalView($("goalCard"), {
+      name: $("goalName"), fill: $("goalFill"), figures: $("goalFigures"),
+      pct: $("goalPct"), achieved: $("goalAchieved"), empty: $("goalEmpty")
+    }, loadGoal(childId), money);
+  }
+  function renderCouponGoal(childId) {
+    applyGoalView($("couponGoalBox"), {
+      name: $("cgName"), fill: $("cgFill"), figures: $("cgFigures"),
+      pct: $("cgPct"), achieved: $("cgAchieved"), empty: $("cgEmpty")
+    }, loadGoal(childId), loadMoney(childId));
+  }
+  function renderGoalSection(child) {
+    var childId = child.id;
+    $("goalChildName").textContent = child.name;
+    var goal = loadGoal(childId);
+    if (document.activeElement !== $("goalNameInput")) $("goalNameInput").value = goal ? goal.name : "";
+    if (document.activeElement !== $("goalAmountInput")) $("goalAmountInput").value = goal ? goal.amount : "";
+    $("goalClearBtn").classList.toggle("hidden", !goal);
+    $("goalCurrentText").textContent = goal
+      ? ("현재 목표: " + goal.name + " · " + fmtWon(goal.amount) + " (" + calcGoalPct(loadMoney(childId), goal.amount) + "%)")
+      : "아직 목표가 없어요";
+  }
+  function saveGoalFromPanel() {
+    var child = getActiveChild();
+    if (!child) return;
+    var name = $("goalNameInput").value.trim();
+    var amtRaw = String($("goalAmountInput").value).trim();
+    var amount = parseInt(amtRaw, 10);
+    if (!name) { showToast("목표 이름을 입력해 주세요 (예: 레고 세트)"); return; }
+    if (!amtRaw || isNaN(amount) || amount < GOAL_MIN_WON || amount > GOAL_MAX_WON) {
+      showToast("목표 금액은 " + fmtWon(GOAL_MIN_WON) + "~" + fmtWon(GOAL_MAX_WON) + " 사이로 입력해 주세요");
+      return;
+    }
+    saveGoal(child.id, { name: name, amount: amount });
+    renderAll();
+    showToast("장난감 목표를 저장했어요: " + name + " " + fmtWon(amount));
+  }
+  function clearGoalFromPanel() {
+    var child = getActiveChild();
+    if (!child) return;
+    saveGoal(child.id, null);
+    renderAll();
+    showToast("장난감 목표를 지웠어요");
+  }
+
+  // ───────────────────────────── 월간 '참 잘했어요' 도장 달력 ─────────────────────────────
+  function openCalendar() {
+    if (!getActiveChild()) return;
+    var base = parseDateKey(selectedDate);
+    calYear = base.getFullYear();
+    calMonth = base.getMonth();
+    renderCalendar();
+    openModal("calendarModal");
+  }
+  function shiftCalendarMonth(delta) {
+    if (calYear === null || calMonth === null) return;
+    var d = new Date(calYear, calMonth + delta, 1, 12, 0, 0);
+    calYear = d.getFullYear();
+    calMonth = d.getMonth();
+    renderCalendar();
+  }
+  function computeDayStatus(childId, quests, dateKey) {
+    var total = quests.length;
+    var done = 0;
+    for (var i = 0; i < quests.length; i++) {
+      if (getStatus(childId, dateKey, quests[i].id) === "approved") done++;
+    }
+    return { total: total, done: done };
+  }
+  function renderCalendar() {
+    var child = getActiveChild();
+    if (!child || calYear === null || calMonth === null) return;
+    var childId = child.id;
+    var quests = loadQuests(childId);
+    $("calMonthLabel").textContent = calYear + "년 " + (calMonth + 1) + "월";
+    var grid = $("calGrid");
+    grid.innerHTML = "";
+    var firstDow = new Date(calYear, calMonth, 1).getDay();
+    var daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+    for (var b = 0; b < firstDow; b++) {
+      var blank = document.createElement("div");
+      blank.className = "cal-cell blank";
+      grid.appendChild(blank);
+    }
+    var successDays = 0, doneMissions = 0;
+    for (var day = 1; day <= daysInMonth; day++) {
+      var dk = calYear + "-" + pad2(calMonth + 1) + "-" + pad2(day);
+      var st = computeDayStatus(childId, quests, dk);
+      var isFuture = dk > realToday;
+      var isToday = dk === realToday;
+      var status = "none";
+      if (!isFuture && st.total > 0 && st.done > 0 && st.done >= st.total) {
+        status = "full";
+        successDays++;
+        doneMissions += st.done;
+      } else if (!isFuture && st.done > 0) {
+        status = "partial";
+        doneMissions += st.done;
+      }
+      var cls = "cal-cell status-" + status + (isFuture ? " future" : "") + (isToday ? " today" : "");
+      var cell = document.createElement("button");
+      cell.type = "button";
+      cell.className = cls;
+      cell.dataset.date = dk;
+      cell.dataset.status = status;
+      cell.dataset.done = String(st.done);
+      cell.dataset.total = String(st.total);
+      if (isFuture) cell.disabled = true;
+      var num = document.createElement("span");
+      num.className = "cal-day";
+      num.textContent = String(day);
+      cell.appendChild(num);
+      var stamp = document.createElement("span");
+      stamp.className = "cal-stamp";
+      if (status === "full") {
+        stamp.classList.add("stamp-full");
+        stamp.textContent = "⭐";
+        stamp.title = "참 잘했어요";
+      } else if (status === "partial") {
+        stamp.classList.add("stamp-partial");
+        stamp.textContent = "✓";
+      }
+      cell.appendChild(stamp);
+      var ratio = document.createElement("span");
+      ratio.className = "cal-ratio";
+      if (status !== "none") ratio.textContent = st.done + "/" + st.total;
+      cell.appendChild(ratio);
+      if (!isFuture) {
+        (function (key) {
+          cell.addEventListener("click", function () { jumpToDate(key); });
+        })(dk);
+      }
+      grid.appendChild(cell);
+    }
+    $("calSummary").innerHTML = "이번 달 성공 <b>" + successDays + "일</b> · 완료 미션 총 <b>" + doneMissions + "개</b>";
+  }
+  function jumpToDate(dateKey) {
+    if (dateKey > realToday) return;
+    selectedDate = dateKey;
+    closeModal("calendarModal");
+    renderAll();
+    showToast(formatKoreanDate(dateKey) + " 미션판으로 이동했어요");
+  }
+
+  // ───────────────────────────── 보상 쿠폰함 (아이 화면) ─────────────────────────────
+  function openCouponModal() {
+    if (!getActiveChild()) return;
+    renderCouponModal();
+    openModal("couponModal");
+  }
+  function renderCouponModal() {
+    var child = getActiveChild();
+    if (!child) return;
+    var childId = child.id;
+    $("couponModalTitle").textContent = "🎟️ " + child.name + " 보상 쿠폰함";
+    renderCouponGoal(childId);
+    var coupons = loadCoupons(childId);
+    var reqs = loadCouponRequests(childId);
+    var listEl = $("couponList");
+    listEl.innerHTML = "";
+    if (!coupons.length) {
+      rowEmpty(listEl, "아직 쿠폰이 없어요. 부모님이 쿠폰을 만들어 주시면 여기에 보여요!");
+    } else {
+      coupons.forEach(function (c) {
+        var row = document.createElement("div");
+        row.className = "coupon-row" + (c.count > 0 ? "" : " empty");
+        row.dataset.couponId = c.id;
+        var info = document.createElement("div");
+        info.className = "coupon-info";
+        var nm = document.createElement("span");
+        nm.className = "coupon-name";
+        nm.textContent = c.name;
+        var cnt = document.createElement("span");
+        cnt.className = "coupon-count";
+        cnt.textContent = "보유 " + c.count + "장";
+        info.appendChild(nm);
+        info.appendChild(cnt);
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn btn-green btn-sm coupon-use-btn";
+        var pending = reqs.some(function (r) { return r.couponId === c.id; });
+        if (pending) { btn.disabled = true; btn.textContent = "요청 중"; }
+        else if (c.count <= 0) { btn.disabled = true; btn.textContent = "사용 요청"; }
+        else { btn.textContent = "사용 요청"; }
+        btn.addEventListener("click", function () { requestCouponUse(childId, c.id); });
+        row.appendChild(info);
+        row.appendChild(btn);
+        listEl.appendChild(row);
+      });
+    }
+    var logEl = $("couponLog");
+    logEl.innerHTML = "";
+    var log = loadCouponLog(childId);
+    if (!log.length) {
+      rowEmpty(logEl, "아직 쿠폰 내역이 없어요");
+    } else {
+      var actLabel = { issue: "발급", use: "사용 완료", request: "사용 요청", deny: "요청 거절" };
+      log.slice(0, 30).forEach(function (it) {
+        var row = document.createElement("div");
+        row.className = "coupon-log-row act-" + it.act;
+        var left = document.createElement("div");
+        left.className = "coupon-log-left";
+        var nm = document.createElement("span");
+        nm.className = "coupon-log-name";
+        nm.textContent = it.name;
+        var dt = document.createElement("span");
+        dt.className = "coupon-log-date";
+        dt.textContent = it.d;
+        left.appendChild(nm);
+        left.appendChild(dt);
+        var chip = document.createElement("span");
+        chip.className = "coupon-log-chip act-" + it.act;
+        chip.textContent = actLabel[it.act] || it.act;
+        row.appendChild(left);
+        row.appendChild(chip);
+        logEl.appendChild(row);
+      });
+    }
+  }
+  function requestCouponUse(childId, couponId) {
+    var coupons = loadCoupons(childId);
+    var target = null;
+    coupons.forEach(function (x) { if (x.id === couponId) target = x; });
+    if (!target) return;
+    if (target.count <= 0) { showToast("보유한 쿠폰이 없어요"); return; }
+    var reqs = loadCouponRequests(childId);
+    if (reqs.some(function (r) { return r.couponId === couponId; })) {
+      showToast("이미 사용 요청을 보냈어요");
+      return;
+    }
+    reqs.push({
+      id: "cr" + Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36),
+      ts: Date.now(), d: stampNow(), couponId: couponId, name: target.name
+    });
+    saveCouponRequests(childId, reqs);
+    pushCouponLog(childId, target.name, "request", "");
+    playTone("tick");
+    renderAll();
+    showToast("부모님께 '" + target.name + "' 사용 요청을 보냈어요!");
+  }
+
+  // ───────────────────────────── 보상 쿠폰 관리 (부모님 패널) ─────────────────────────────
+  function renderCouponSection(child) {
+    var childId = child.id;
+    $("couponChildName").textContent = child.name;
+    var coupons = loadCoupons(childId);
+    var reqs = loadCouponRequests(childId);
+    var reqEl = $("couponReqList");
+    reqEl.innerHTML = "";
+    if (reqs.length) {
+      var head = document.createElement("div");
+      head.className = "coupon-req-head";
+      head.textContent = "🎟️ 사용 요청 " + reqs.length + "건";
+      reqEl.appendChild(head);
+      reqs.forEach(function (r) {
+        var row = document.createElement("div");
+        row.className = "coupon-req-row";
+        row.dataset.reqId = r.id;
+        var main = document.createElement("div");
+        main.className = "row-main";
+        var t = document.createElement("span");
+        t.className = "row-title";
+        t.textContent = r.name;
+        var s = document.createElement("span");
+        s.className = "row-sub";
+        s.textContent = "사용 요청 · " + r.d;
+        main.appendChild(t);
+        main.appendChild(s);
+        var acts = document.createElement("div");
+        acts.className = "row-actions";
+        var ok = document.createElement("button");
+        ok.type = "button";
+        ok.className = "btn btn-green btn-sm";
+        ok.textContent = "승인";
+        ok.addEventListener("click", function () { approveCouponRequest(childId, r.id); });
+        var no = document.createElement("button");
+        no.type = "button";
+        no.className = "btn btn-coral-soft btn-sm";
+        no.textContent = "거절";
+        no.addEventListener("click", function () { denyCouponRequest(childId, r.id); });
+        acts.appendChild(ok);
+        acts.appendChild(no);
+        row.appendChild(main);
+        row.appendChild(acts);
+        reqEl.appendChild(row);
+      });
+    } else {
+      rowEmpty(reqEl, "아이의 사용 요청이 아직 없어요");
+    }
+
+    var listEl = $("couponManageList");
+    listEl.innerHTML = "";
+    if (!coupons.length) {
+      rowEmpty(listEl, "쿠폰이 없어요. 아래에서 새 쿠폰을 추가해 보세요");
+    } else {
+      coupons.forEach(function (c) {
+        var row = document.createElement("div");
+        row.className = "coupon-manage-row";
+        row.dataset.couponId = c.id;
+        var main = document.createElement("div");
+        main.className = "row-main";
+        var t = document.createElement("span");
+        t.className = "row-title";
+        t.textContent = c.name;
+        var s = document.createElement("span");
+        s.className = "row-sub";
+        s.textContent = "보유 " + c.count + "장";
+        main.appendChild(t);
+        main.appendChild(s);
+        var acts = document.createElement("div");
+        acts.className = "row-actions";
+        var issue = document.createElement("button");
+        issue.type = "button";
+        issue.className = "btn btn-green btn-sm";
+        issue.textContent = "+1 발급";
+        issue.addEventListener("click", function () { issueCoupon(childId, c.id); });
+        var use = document.createElement("button");
+        use.type = "button";
+        use.className = "btn btn-soft btn-sm";
+        use.textContent = "사용";
+        if (c.count <= 0) use.disabled = true;
+        use.addEventListener("click", function () { useCouponDirect(childId, c.id); });
+        var del = document.createElement("button");
+        del.type = "button";
+        del.className = "btn btn-coral-soft btn-sm";
+        del.textContent = "삭제";
+        del.addEventListener("click", function () { deleteCoupon(childId, c.id); });
+        acts.appendChild(issue);
+        acts.appendChild(use);
+        acts.appendChild(del);
+        row.appendChild(main);
+        row.appendChild(acts);
+        listEl.appendChild(row);
+      });
+    }
+  }
+  function issueCoupon(childId, couponId) {
+    var coupons = loadCoupons(childId);
+    var found = null;
+    coupons = coupons.map(function (c) {
+      if (c.id === couponId) { found = { id: c.id, name: c.name, count: c.count + 1 }; return found; }
+      return c;
+    });
+    if (!found) return;
+    saveCoupons(childId, coupons);
+    pushCouponLog(childId, found.name, "issue", "");
+    playTone("tick");
+    renderAll();
+    showToast("'" + found.name + "' 1장 발급! (보유 " + found.count + "장)");
+  }
+  function useCouponDirect(childId, couponId) {
+    var coupons = loadCoupons(childId);
+    var ok = false, nm = "", left = 0;
+    coupons = coupons.map(function (c) {
+      if (c.id === couponId && c.count > 0) { ok = true; nm = c.name; left = c.count - 1; return { id: c.id, name: c.name, count: c.count - 1 }; }
+      return c;
+    });
+    if (!ok) { showToast("남은 쿠폰이 없어요"); return; }
+    saveCoupons(childId, coupons);
+    pushCouponLog(childId, nm, "use", "");
+    playTone("success");
+    renderAll();
+    showToast("'" + nm + "' 사용 처리했어요 (보유 " + left + "장)");
+  }
+  function deleteCoupon(childId, couponId) {
+    var coupons = loadCoupons(childId);
+    var target = null;
+    coupons.forEach(function (c) { if (c.id === couponId) target = c; });
+    if (!target) return;
+    if (!window.confirm("'" + target.name + "' 쿠폰을 삭제할까요? 남은 쿠폰과 사용 요청도 함께 지워져요.")) return;
+    saveCoupons(childId, coupons.filter(function (c) { return c.id !== couponId; }));
+    saveCouponRequests(childId, loadCouponRequests(childId).filter(function (r) { return r.couponId !== couponId; }));
+    renderAll();
+    showToast("'" + target.name + "' 쿠폰을 삭제했어요");
+  }
+  function addCouponFromPanel() {
+    var child = getActiveChild();
+    if (!child) return;
+    var name = $("couponAddInput").value.trim();
+    if (!name) { showToast("새 쿠폰 이름을 입력해 주세요"); return; }
+    var coupons = loadCoupons(child.id);
+    if (coupons.some(function (c) { return c.name === name; })) { showToast("같은 이름의 쿠폰이 이미 있어요"); return; }
+    if (coupons.length >= MAX_COUPONS) { showToast("쿠폰은 최대 " + MAX_COUPONS + "종까지 만들 수 있어요"); return; }
+    coupons.push({ id: "cp" + Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36), name: name, count: 0 });
+    saveCoupons(child.id, coupons);
+    $("couponAddInput").value = "";
+    renderAll();
+    showToast("'" + name + "' 쿠폰을 추가했어요!");
+  }
+  function approveCouponRequest(childId, reqId) {
+    var reqs = loadCouponRequests(childId);
+    var req = null;
+    reqs.forEach(function (r) { if (r.id === reqId) req = r; });
+    if (!req) return;
+    var coupons = loadCoupons(childId);
+    var c = null;
+    coupons.forEach(function (x) { if (x.id === req.couponId) c = x; });
+    if (!c) { showToast("쿠폰을 찾을 수 없어요"); return; }
+    if (c.count <= 0) { showToast("남은 쿠폰이 없어요. 먼저 +1 발급을 해 주세요"); return; }
+    c.count -= 1;
+    saveCoupons(childId, coupons);
+    saveCouponRequests(childId, reqs.filter(function (r) { return r.id !== reqId; }));
+    pushCouponLog(childId, c.name, "use", "");
+    playTone("success");
+    renderAll();
+    showBigPop("🎟️", "'" + c.name + "' 사용 승인!");
+    burstConfetti();
+    showToast("'" + c.name + "' 사용 요청을 승인했어요 (보유 " + c.count + "장)");
+  }
+  function denyCouponRequest(childId, reqId) {
+    var reqs = loadCouponRequests(childId);
+    var req = null;
+    reqs.forEach(function (r) { if (r.id === reqId) req = r; });
+    if (!req) return;
+    saveCouponRequests(childId, reqs.filter(function (r) { return r.id !== reqId; }));
+    pushCouponLog(childId, req.name, "deny", "");
+    renderAll();
+    showToast("'" + req.name + "' 사용 요청을 거절했어요");
+  }
+
+  // ───────────────────────────── 빠른 보너스 / 차감 ─────────────────────────────
+  function setBonusKind(kind) {
+    bonusKind = kind === "deduct" ? "deduct" : "bonus";
+    $("bonusKindBonus").classList.toggle("active", bonusKind === "bonus");
+    $("bonusKindDeduct").classList.toggle("active", bonusKind === "deduct");
+  }
+  function clearBonusChipActive() {
+    var chips = document.querySelectorAll("#bonusQuick .bonus-chip");
+    for (var i = 0; i < chips.length; i++) chips[i].classList.remove("active");
+  }
+  function renderBonusSection(child) {
+    $("bonusBalanceHint").textContent = "현재 " + child.name + " 잔액 " + fmtWon(loadMoney(child.id));
+    $("bonusKindBonus").classList.toggle("active", bonusKind === "bonus");
+    $("bonusKindDeduct").classList.toggle("active", bonusKind === "deduct");
+  }
+  function applyBonusDeduct() {
+    var child = getActiveChild();
+    if (!child) return;
+    var err = $("bonusError");
+    err.classList.add("hidden");
+    var amtRaw = String($("bonusAmountInput").value).trim();
+    var amt = parseInt(amtRaw, 10);
+    var memo = $("bonusMemoInput").value.trim();
+    function fail(msg) {
+      err.textContent = msg;
+      err.classList.remove("hidden");
+      showToast(msg);
+    }
+    if (!amtRaw || isNaN(amt) || amt <= 0) return fail("금액을 1원 이상 입력해 주세요");
+    if (amt > MAX_BONUS) return fail("한 번에 " + fmtWon(MAX_BONUS) + "까지 입력할 수 있어요");
+    var childId = child.id;
+    if (bonusKind === "bonus") {
+      var prevMoney = loadMoney(childId);
+      var prevEarned = loadEarnedTotal(childId);
+      lsSet(ck(childId, "total_won"), String(prevMoney + amt));
+      lsSet(ck(childId, "earned_total"), String(prevEarned + amt));
+      pushLedger(childId, "in", amt, memo || "보너스", "bonus");
+      playTone("success");
+      $("bonusAmountInput").value = "";
+      $("bonusMemoInput").value = "";
+      setBonusKind("bonus");
+      clearBonusChipActive();
+      renderAll();
+      showBigPop("🎁", "'" + child.name + "' 보너스 +" + fmtWon(amt));
+      burstConfetti();
+      showToast("보너스 +" + fmtWon(amt) + " 반영!" + (memo ? " (" + memo + ")" : ""));
+    } else {
+      var money = loadMoney(childId);
+      var actual = Math.min(amt, money);
+      if (actual <= 0) return fail("잔액이 0원이라 차감할 수 없어요");
+      lsSet(ck(childId, "total_won"), String(money - actual));
+      lsSet(ck(childId, "spent_total"), String(loadSpentTotal(childId) + actual));
+      pushLedger(childId, "out", actual, memo || "차감", "deduct");
+      playTone("tick");
+      $("bonusAmountInput").value = "";
+      $("bonusMemoInput").value = "";
+      setBonusKind("bonus");
+      clearBonusChipActive();
+      renderAll();
+      showBigPop("➖", "'" + child.name + "' 차감 -" + fmtWon(actual));
+      showToast(actual < amt
+        ? ("잔액이 부족해 " + fmtWon(actual) + "만 차감했어요")
+        : ("차감 -" + fmtWon(actual) + " 반영!" + (memo ? " (" + memo + ")" : "")));
+    }
+  }
+
   // ───────────────────────────── 미션 추가/수정/삭제 ─────────────────────────────
   function showQuestError(msg) {
     var el = $("questFormError");
@@ -1087,7 +1710,7 @@
       var isSpend = item.type === "out";
       var amt = Number(item.amount || 0);
       if (isSpend) g.spend += amt; else g.earn += amt;
-      g.items.push({ time: timePart, isSpend: isSpend, amount: amt, memo: item.memo || "" });
+      g.items.push({ time: timePart, isSpend: isSpend, amount: amt, memo: item.memo || "", kind: item.kind || "" });
     });
 
     groups.forEach(function (g, idx) {
@@ -1138,6 +1761,12 @@
         var memo = document.createElement("span");
         memo.className = "ledger-memo";
         memo.textContent = it.memo || (it.isSpend ? "사용" : "용돈 받음");
+        if (it.kind === "bonus" || it.kind === "deduct") {
+          var tag = document.createElement("span");
+          tag.className = "ledger-tag " + it.kind;
+          tag.textContent = it.kind === "bonus" ? "보너스" : "차감";
+          rLeft.appendChild(tag);
+        }
         rLeft.appendChild(memo);
         var amt = document.createElement("strong");
         amt.className = "ledger-amt " + (it.isSpend ? "out" : "in");
@@ -1601,6 +2230,12 @@
     $("parentBtn").addEventListener("click", openPinModal);
     $("timerStartBtn").addEventListener("click", onTimerStart);
     $("timerResetBtn").addEventListener("click", onTimerReset);
+    $("calendarBtn").addEventListener("click", openCalendar);
+    $("couponBtn").addEventListener("click", openCouponModal);
+
+    // 월간 도장 달력
+    $("calPrevBtn").addEventListener("click", function () { shiftCalendarMonth(-1); });
+    $("calNextBtn").addEventListener("click", function () { shiftCalendarMonth(1); });
 
     // 모달 닫기 (배경 클릭 + ✕ 버튼)
     document.addEventListener("click", function (e) {
@@ -1643,6 +2278,30 @@
     $("notifyTestBtn").addEventListener("click", testNotify);
     $("copyCodeBtn2").addEventListener("click", copyFamilyCode);
     $("deleteFamilyBtn").addEventListener("click", deleteFamilyData);
+
+    // 빠른 보너스 / 차감
+    $("bonusKindBonus").addEventListener("click", function () { setBonusKind("bonus"); });
+    $("bonusKindDeduct").addEventListener("click", function () { setBonusKind("deduct"); });
+    $("bonusQuick").addEventListener("click", function (e) {
+      var chip = e.target && e.target.closest ? e.target.closest(".bonus-chip") : null;
+      if (!chip) return;
+      clearBonusChipActive();
+      chip.classList.add("active");
+      setBonusKind(chip.getAttribute("data-kind"));
+      $("bonusAmountInput").value = chip.getAttribute("data-amt");
+      $("bonusError").classList.add("hidden");
+    });
+    $("bonusSaveBtn").addEventListener("click", applyBonusDeduct);
+
+    // 장난감 목표
+    $("goalSaveBtn").addEventListener("click", saveGoalFromPanel);
+    $("goalClearBtn").addEventListener("click", clearGoalFromPanel);
+
+    // 보상 쿠폰 관리
+    $("couponAddBtn").addEventListener("click", addCouponFromPanel);
+    $("couponAddInput").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") addCouponFromPanel();
+    });
 
     // 아이 추가
     $("addChildConfirmBtn").addEventListener("click", addChildFromModal);
