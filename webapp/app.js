@@ -22,6 +22,15 @@
   var GOAL_MIN_WON = 100;
   var GOAL_MAX_WON = 10000000;
 
+  // 아이 프로필 이모티콘 20종 (앞쪽은 아이 얼굴 우선 → 기본 생성 순서)
+  var CHILD_AVATARS = [
+    "👦", "👧", "🧒", "👶", "🐶", "🐱", "🐰", "🐻", "🐼", "🦊",
+    "🐯", "🦁", "🐨", "🐸", "🐥", "🐧", "🦄", "🦕", "🦖", "🐷"
+  ];
+  var PHOTO_SIZE = 160;       // 프로필 사진 가운데 정사각형 크롭 후 160×160
+  var PHOTO_QUALITY = 0.78;   // JPEG 품질 (가볍게 압축해 localStorage 절약)
+  var GUIDE_TOTAL = 3;        // 3장 미니 가이드
+
   var GROUPS = [
     { id: "morning", label: "아침", emoji: "☀️" },
     { id: "study", label: "공부", emoji: "✏️" },
@@ -86,6 +95,9 @@
   var calYear = null;        // 달력에 보고 있는 달 (연)
   var calMonth = null;       // 달력에 보고 있는 달 (0-based)
   var pendingCreateCode = "";
+  var guideIndex = 0;            // 3장 미니 가이드 현재 장 (0~2)
+  var addChildAvatar = null;     // 아이 추가 모달에서 고른 이모티콘
+  var addChildPhoto = null;      // 아이 추가 모달에서 고른 사진 Data URL
   var timers = {};             // childId|dateKey -> { running, remainingSec }
   var pendingPushTimers = {};  // childId|dateKey|questId -> timeoutId
   var toastTimer = null;
@@ -127,10 +139,50 @@
   function newChildId() {
     return "c" + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36);
   }
-  function createChild(name) {
+
+  // ── 아이 프로필 (이모티콘 20종 / 사진 Data URL) ──
+  function defaultAvatarFor(index) {
+    return CHILD_AVATARS[((index % CHILD_AVATARS.length) + CHILD_AVATARS.length) % CHILD_AVATARS.length];
+  }
+  function childAvatar(ch) {
+    if (ch && ch.avatar) return ch.avatar;
+    var list = getChildren();
+    var idx = 0;
+    for (var i = 0; i < list.length; i++) if (ch && list[i].id === ch.id) idx = i;
+    return defaultAvatarFor(idx);
+  }
+  // 예전에 저장된 아이(avatar 없음)는 기본 아이 이모티콘으로 한 번만 바꿔 둔다 (🐷 → 👦 등)
+  function ensureChildAvatars() {
+    var list = getChildren();
+    if (!list.length) return;
+    var changed = false;
+    var next = list.map(function (c, i) {
+      if (!c.avatar) {
+        changed = true;
+        return Object.assign({}, c, { avatar: defaultAvatarFor(i) });
+      }
+      return c;
+    });
+    if (changed) saveChildren(next);
+  }
+  function updateChildProfile(childId, patch) {
+    var list = getChildren().map(function (c) {
+      if (c.id !== childId) return c;
+      var merged = Object.assign({}, c, patch);
+      if (!merged.photo) delete merged.photo;
+      if (!merged.avatar) merged.avatar = defaultAvatarFor(0);
+      return merged;
+    });
+    saveChildren(list);
+    return findChild(childId);
+  }
+
+  function createChild(name, avatar, photo) {
     var id = newChildId();
     var list = getChildren();
-    list.push({ id: id, name: name, createdAt: Date.now() });
+    var child = { id: id, name: name, avatar: avatar || defaultAvatarFor(list.length), createdAt: Date.now() };
+    if (photo) child.photo = photo;
+    list.push(child);
     saveChildren(list);
     lsSet(ck(id, "quests"), JSON.stringify(defaultQuests()));
     lsSet(ck(id, "total_won"), "0");
@@ -451,6 +503,7 @@
 
   // ───────────────────────────── 렌더 ─────────────────────────────
   function renderAll() {
+    ensureChildAvatars();
     var hasFamily = !!getFamilyCode() && getChildren().length > 0;
     $("onboardingView").classList.toggle("hidden", hasFamily);
     $("boardView").classList.toggle("hidden", !hasFamily);
@@ -472,19 +525,30 @@
     var activeId = getActiveChildId();
     var el = $("childTabs");
     el.innerHTML = "";
-    var emojis = ["🐷", "🐰", "🐥", "🐻", "🐱"];
-    list.forEach(function (ch, idx) {
+    list.forEach(function (ch) {
       var b = document.createElement("button");
       b.type = "button";
       b.className = "child-tab" + (ch.id === activeId ? " active" : "");
       b.dataset.childId = ch.id;
-      var em = document.createElement("span");
-      em.className = "tab-emoji";
-      em.setAttribute("aria-hidden", "true");
-      em.textContent = emojis[idx % emojis.length];
+      if (ch.photo) {
+        // 프로필 사진 → 동그란 원형 사진
+        b.classList.add("has-photo");
+        var img = document.createElement("img");
+        img.className = "tab-photo";
+        img.src = ch.photo;
+        img.alt = ch.name + " 프로필 사진";
+        img.width = 24;
+        img.height = 24;
+        b.appendChild(img);
+      } else {
+        var em = document.createElement("span");
+        em.className = "tab-emoji";
+        em.setAttribute("aria-hidden", "true");
+        em.textContent = childAvatar(ch);
+        b.appendChild(em);
+      }
       var nm = document.createElement("span");
       nm.textContent = ch.name;
-      b.appendChild(em);
       b.appendChild(nm);
       b.addEventListener("click", function () {
         if (ch.id === getActiveChildId()) return;
@@ -851,6 +915,7 @@
     $("manageChildName").textContent = child.name;
     $("childSettingsName").textContent = child.name;
     $("parentCodeText").textContent = getFamilyCode();
+    renderChildAvatarSection(child);
 
     if (document.activeElement !== $("childNameInput")) $("childNameInput").value = child.name;
     if (document.activeElement !== $("rewardNameInput")) $("rewardNameInput").value = loadRewardName(childId);
@@ -1653,6 +1718,10 @@
     }
     $("addChildName").value = "";
     $("addChildError").classList.add("hidden");
+    addChildAvatar = defaultAvatarFor(getChildren().length);
+    addChildPhoto = null;
+    try { $("addChildPhotoInput").value = ""; } catch (e) {}
+    renderAddChildAvatarUi();
     openModal("addChildModal");
     setTimeout(function () { try { $("addChildName").focus(); } catch (e) {} }, 150);
   }
@@ -1664,7 +1733,9 @@
     var list = getChildren();
     if (list.length >= MAX_CHILDREN) return fail("아이는 최대 5명까지 추가할 수 있어요");
     if (list.some(function (c) { return c.name === name; })) return fail("같은 이름의 아이가 이미 있어요");
-    var id = createChild(name);
+    var id = createChild(name, addChildAvatar, addChildPhoto);
+    addChildAvatar = null;
+    addChildPhoto = null;
     setActiveChild(id);
     closeModal("addChildModal");
     renderAll();
@@ -2006,6 +2077,8 @@
     playTone("success");
     showBigPop("🎉", "용돈 미션판 시작!");
     burstConfetti();
+    // 처음 시작 직후 3장 미니 가이드를 자동으로 한 번 보여 줌
+    setTimeout(function () { maybeShowGuide(); }, 320);
   }
   function submitCreate() {
     var err = $("obCreateError");
@@ -2048,6 +2121,8 @@
         initSync();
         updateBadge();
         showToast("'" + code + "' 가족 미션판에 참여했어요!");
+        // 가족 코드로 처음 참여한 기기에도 3장 미니 가이드 자동 표시
+        setTimeout(function () { maybeShowGuide(); }, 320);
       } else {
         var configured = !!(window.YDSync && window.YDSync.isConfigured && window.YDSync.isConfigured());
         $("obJoinSetupHint").textContent = configured
@@ -2178,6 +2253,157 @@
     else window.addEventListener("load", doRegister);
   }
 
+  // ───────────────────────────── 아이 프로필 (이모티콘·사진) ─────────────────────────────
+  function buildAvatarPicker(container, selected) {
+    if (!container) return;
+    container.innerHTML = "";
+    CHILD_AVATARS.forEach(function (em) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "avatar-chip" + (em === selected ? " active" : "");
+      b.dataset.avatar = em;
+      b.textContent = em;
+      b.setAttribute("aria-label", "아이 이모티콘 " + em);
+      b.setAttribute("aria-pressed", em === selected ? "true" : "false");
+      container.appendChild(b);
+    });
+  }
+
+  // 고른 사진을 가운데 정사각형으로 잘라 160×160 JPEG Data URL 로 만든다
+  function fileToAvatarPhoto(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file || !/^image\//.test(file.type || "")) { reject(new Error("이미지 파일만 올릴 수 있어요")); return; }
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error("사진을 읽지 못했어요")); };
+      reader.onload = function () {
+        var img = new Image();
+        img.onerror = function () { reject(new Error("사진을 열지 못했어요")); };
+        img.onload = function () {
+          try {
+            var w = img.naturalWidth || img.width;
+            var h = img.naturalHeight || img.height;
+            var side = Math.min(w, h);
+            var sx = Math.floor((w - side) / 2);
+            var sy = Math.floor((h - side) / 2);
+            var canvas = document.createElement("canvas");
+            canvas.width = PHOTO_SIZE;
+            canvas.height = PHOTO_SIZE;
+            var ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#FFFFFF";
+            ctx.fillRect(0, 0, PHOTO_SIZE, PHOTO_SIZE);
+            ctx.drawImage(img, sx, sy, side, side, 0, 0, PHOTO_SIZE, PHOTO_SIZE);
+            resolve(canvas.toDataURL("image/jpeg", PHOTO_QUALITY));
+          } catch (e) { reject(new Error("사진을 준비하지 못했어요")); }
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function setAvatarPreview(el, emoji, photo) {
+    if (!el) return;
+    el.innerHTML = "";
+    if (photo) {
+      var img = document.createElement("img");
+      img.src = photo;
+      img.alt = "";
+      el.appendChild(img);
+    } else {
+      el.textContent = emoji || "👦";
+    }
+  }
+
+  // 아이 추가 모달: 칩·미리보기 상태
+  function renderAddChildAvatarUi() {
+    var list = getChildren();
+    var emoji = addChildAvatar || defaultAvatarFor(list.length);
+    buildAvatarPicker($("addChildAvatarPicker"), addChildPhoto ? null : emoji);
+    setAvatarPreview($("addChildAvatarPreview"), emoji, addChildPhoto);
+    $("addChildPhotoClearBtn").classList.toggle("hidden", !addChildPhoto);
+    $("addChildPhotoBtn").textContent = addChildPhoto ? "📷 사진 바꾸기" : "📷 사진 올리기";
+  }
+  function onAddChildPickAvatar(em) {
+    addChildAvatar = em;
+    addChildPhoto = null;   // 이모티콘을 고르면 사진 대신 이모티콘이 보여요
+    renderAddChildAvatarUi();
+  }
+  function onAddChildPhotoPicked(file) {
+    fileToAvatarPhoto(file).then(function (dataUrl) {
+      addChildPhoto = dataUrl;
+      renderAddChildAvatarUi();
+      showToast("사진을 동그랗게 준비했어요!");
+    }).catch(function (e) {
+      showToast((e && e.message) || "사진을 준비하지 못했어요");
+    });
+  }
+
+  // 부모님 확인 패널: 현재 아이 프로필 칩·미리보기
+  function renderChildAvatarSection(child) {
+    if (!child) return;
+    buildAvatarPicker($("childAvatarPicker"), child.photo ? null : childAvatar(child));
+    setAvatarPreview($("childAvatarPreview"), childAvatar(child), child.photo);
+    $("childPhotoClearBtn").classList.toggle("hidden", !child.photo);
+    $("childPhotoBtn").textContent = child.photo ? "📷 사진 바꾸기" : "📷 사진 올리기";
+    $("childAvatarPicker").dataset.childId = child.id;
+  }
+  function onChildPickAvatar(em) {
+    var child = getActiveChild();
+    if (!child) return;
+    updateChildProfile(child.id, { avatar: em, photo: null });
+    renderAll();
+    showToast("아이 이모티콘 " + em + "(으)로 바꿨어요");
+  }
+  function onChildPhotoPicked(file) {
+    var child = getActiveChild();
+    if (!child) return;
+    fileToAvatarPhoto(file).then(function (dataUrl) {
+      updateChildProfile(child.id, { photo: dataUrl });
+      renderAll();
+      showToast("아이 프로필 사진을 바꿨어요!");
+    }).catch(function (e) {
+      showToast((e && e.message) || "사진을 준비하지 못했어요");
+    });
+  }
+  function clearChildPhoto() {
+    var child = getActiveChild();
+    if (!child || !child.photo) return;
+    updateChildProfile(child.id, { photo: null });
+    renderAll();
+    showToast("사진을 지우고 이모티콘으로 돌아왔어요");
+  }
+
+  // ───────────────────────────── 3장 미니 가이드 ─────────────────────────────
+  function renderGuide() {
+    var slides = document.querySelectorAll("#guideSlides .guide-slide");
+    for (var i = 0; i < slides.length; i++) slides[i].classList.toggle("active", i === guideIndex);
+    var dots = document.querySelectorAll("#guideDots .guide-dot");
+    for (var j = 0; j < dots.length; j++) {
+      dots[j].classList.toggle("active", j === guideIndex);
+      dots[j].setAttribute("aria-selected", j === guideIndex ? "true" : "false");
+    }
+    $("guideStepText").textContent = (guideIndex + 1) + " / " + GUIDE_TOTAL;
+    $("guidePrevBtn").disabled = guideIndex <= 0;
+    $("guideNextBtn").textContent = guideIndex >= GUIDE_TOTAL - 1 ? "시작하기!" : "다음";
+  }
+  function openGuide(startIndex) {
+    guideIndex = Math.max(0, Math.min(GUIDE_TOTAL - 1, startIndex || 0));
+    renderGuide();
+    openModal("guideModal");
+  }
+  function closeGuide() {
+    lsSet("yd_guide_seen", "1");
+    closeModal("guideModal");
+  }
+  function maybeShowGuide() {
+    if (lsGet("yd_guide_seen") === "1") return;
+    openGuide(0);
+  }
+  function replayGuide() {
+    closeModal("helpModal");
+    openGuide(0);
+  }
+
   // ───────────────────────────── 이벤트 연결 ─────────────────────────────
   function bindEvents() {
     // 온보딩
@@ -2207,6 +2433,26 @@
 
     // 상단 / 날짜
     $("familyCodeChip").addEventListener("click", copyFamilyCode);
+    $("helpBtn").addEventListener("click", function () { openModal("helpModal"); });
+    $("guideReplayBtn").addEventListener("click", replayGuide);
+    $("guidePrevBtn").addEventListener("click", function () {
+      if (guideIndex > 0) { guideIndex--; renderGuide(); }
+    });
+    $("guideNextBtn").addEventListener("click", function () {
+      if (guideIndex < GUIDE_TOTAL - 1) { guideIndex++; renderGuide(); }
+      else closeGuide();
+    });
+    $("guideSkipBtn").addEventListener("click", closeGuide);
+    $("guideDots").addEventListener("click", function (e) {
+      var dot = e.target && e.target.closest ? e.target.closest(".guide-dot") : null;
+      if (!dot) return;
+      guideIndex = parseInt(dot.getAttribute("data-guide-dot"), 10) || 0;
+      renderGuide();
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && isModalOpen("guideModal")) closeGuide();
+      else if (e.key === "Escape" && isModalOpen("helpModal")) closeModal("helpModal");
+    });
     $("prevDayBtn").addEventListener("click", function () {
       selectedDate = shiftDateKey(selectedDate, -1);
       renderAll();
@@ -2240,7 +2486,10 @@
     // 모달 닫기 (배경 클릭 + ✕ 버튼)
     document.addEventListener("click", function (e) {
       var t = e.target && e.target.closest ? e.target.closest("[data-close]") : null;
-      if (t) closeModal(t.getAttribute("data-close"));
+      if (!t) return;
+      var closeId = t.getAttribute("data-close");
+      if (closeId === "guideModal") closeGuide();   // 가이드를 닫으면 '봤음'으로 저장
+      else closeModal(closeId);
     });
 
     // 용돈 내역
@@ -2308,6 +2557,35 @@
     $("addChildName").addEventListener("keydown", function (e) {
       if (e.key === "Enter") addChildFromModal();
     });
+    // 아이 추가 모달 — 이모티콘 칩 / 사진 올리기·지우기
+    $("addChildAvatarPicker").addEventListener("click", function (e) {
+      var chip = e.target && e.target.closest ? e.target.closest(".avatar-chip") : null;
+      if (chip) onAddChildPickAvatar(chip.getAttribute("data-avatar"));
+    });
+    $("addChildPhotoBtn").addEventListener("click", function () { try { $("addChildPhotoInput").click(); } catch (e) {} });
+    $("addChildPhotoInput").addEventListener("change", function () {
+      var input = $("addChildPhotoInput");
+      var file = input.files && input.files[0];
+      if (file) onAddChildPhotoPicked(file);
+      try { input.value = ""; } catch (e) {}
+    });
+    $("addChildPhotoClearBtn").addEventListener("click", function () {
+      addChildPhoto = null;
+      renderAddChildAvatarUi();
+    });
+    // 부모님 확인 패널 — 아이 프로필 이모티콘 칩 / 사진 올리기·지우기
+    $("childAvatarPicker").addEventListener("click", function (e) {
+      var chip = e.target && e.target.closest ? e.target.closest(".avatar-chip") : null;
+      if (chip) onChildPickAvatar(chip.getAttribute("data-avatar"));
+    });
+    $("childPhotoBtn").addEventListener("click", function () { try { $("childPhotoInput").click(); } catch (e) {} });
+    $("childPhotoInput").addEventListener("change", function () {
+      var input = $("childPhotoInput");
+      var file = input.files && input.files[0];
+      if (file) onChildPhotoPicked(file);
+      try { input.value = ""; } catch (e) {}
+    });
+    $("childPhotoClearBtn").addEventListener("click", clearChildPhoto);
 
     // 미션 편집
     $("questSaveBtn").addEventListener("click", saveQuestFromModal);
@@ -2332,6 +2610,8 @@
       renderAll();
       initSync();
       updateBadge();
+      // 아직 미니 가이드를 안 봤으면(예: 가이드 도중 닫음) 다시 보여 줌
+      setTimeout(function () { maybeShowGuide(); }, 250);
     } else {
       showOnboardingStep("choose");
       renderAll();

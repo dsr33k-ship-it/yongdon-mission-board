@@ -3,8 +3,9 @@
 > **우리 아이 칭찬·습관·용돈 관리** · 패키지명 `com.yongdonmission.app` · 버전 `1.0.0` (versionCode 1)
 > 무료 · 광고 없음 · 인앱결제 없음 (실업급여 수급 중에도 안전한 구조)
 >
+> **v1.2 사용 설명·아이 프로필 업데이트** — ❓ 상단 `?` 도움말 시트 · 🐷 처음 시작 직후 **3장 미니 가이드** · 👦 아이 이모티콘 20종 + 📷 프로필 사진(동그랗게)
 > **v1.1 풀옵션 업데이트** — 📅 월간 '참 잘했어요' 도장 달력 · 🎯 보상 쿠폰함 & 장난감 목표 게이지 · ⭐ 보너스/차감 한 줄 메모
-> (기존 `도현이 미션판`은 그대로 두고, 이 프로젝트만 v1.1로 확장했습니다.)
+> (기존 `도현이 미션판`은 그대로 두고, 이 프로젝트만 v1.2로 확장했습니다.)
 >
 > 기존 `도현이 미션판`(자산·GitHub·Netlify·Firebase `/dq_family_boards/dohyun-quest`)과는 **완전히 분리된** 새 프로젝트입니다.
 > 기존 자산은 읽기만 했고 수정·삭제·배포하지 않았습니다.
@@ -44,10 +45,10 @@ yongdon-mission-board/
 │  ├─ icon-512x512.png             ← Play Console 앱 아이콘 (512×512)
 │  ├─ feature-graphic-1024x500.png ← Play 스토어 그래픽 이미지 (1024×500)
 │  ├─ STORE_LISTING.md             ← 스토어 제목·짧은/긴 설명·등급·데이터 보안·비공개 테스트 12명·14일 체크리스트
-│  └─ screenshots/01~08*.png       ← 브라우저 E2E 테스트에서 실제로 촬영한 스크린샷 8장
+│  └─ screenshots/01~10*.png       ← 브라우저 E2E 테스트에서 실제로 촬영한 스크린샷 10장
 └─ tools/
    ├─ generate_brand_assets.py     ← 노란 배경(#FFD43B) 돼지저금통 아이콘·그래픽 이미지 생성
-   └─ e2e_test.py                  ← 로컬 서버 + Chromium(Playwright) 전체 흐름 자동 점검 (186개 항목)
+   └─ e2e_test.py                  ← 로컬 서버 + Chromium(Playwright) 전체 흐름 자동 점검 (286개 항목)
 ```
 
 ## 2. 확정 기획 반영 내역
@@ -73,11 +74,14 @@ yongdon-mission-board/
 | **[v1.1] 🎯 장난감 목표 게이지** | 메인 카드 + 쿠폰함 상단에 표시. 부모님 확인 패널에서 아이별 목표 이름·금액 설정(`레고 세트 / 20,000원`). 현재 돼지저금통 잔액 기준 **진행률 바 + `550 / 20,000원 · 2%`**, 목표 금액 이상 모으면 **🎉 목표 달성!** 축하 카드(금색)로 전환 |
 | **[v1.1] 🎟️ 보상 쿠폰함** | 기본 템플릿 `유튜브 30분권 · 저녁 메뉴 선택권 · 늦잠 쿠폰` + 자유 추가/삭제(최대 30종). 부모님 PIN 패널에서 **+1 발급**, 아이는 메인 `보상 쿠폰함`에서 **사용 요청** → 부모님이 **승인(1장 차감)** 또는 **거절**, 부모님이 **바로 사용 처리**도 가능. 발급·사용 요청·사용 완료·요청 거절을 날짜와 함께 내역에 기록 |
 | **[v1.1] ⭐ 빠른 보너스 / 차감 한 줄 메모** | 부모님 확인 패널의 `빠른 보너스 / 차감` 섹션. 빠른 버튼 `+100` `+500` `+1000` `-100` `-500` 또는 금액 직접 입력 + 구분(`+ 보너스` / `- 차감`) + 한 줄 이유 메모 → 저장 즉시 돼지저금통 잔액·용돈내역에 반영(보너스는 파랑 `+`, 차감은 빨강 `-`, `보너스`/`차감` 태그 + 메모 표시). 차감은 잔액까지만 |
+| **[v1.2] 🐷 3장 미니 가이드** | `새 가족 만들기` 또는 `가족 코드로 참여`로 메인 미션판에 처음 진입하면 **자동으로 1회** 표시(`yd_guide_seen`, 기기별 키라 동기화 제외 · `가족 데이터 삭제` 시 초기화). 1장 🐷 미션 체크 → 부모님 승인! / 2장 👨‍👩‍👧‍👦 다자녀 & 가족 코드 / 3장 📅 달력 · 🎟️ 쿠폰 · ⭐ 보너스/차감. 점 인디케이터(● ○ ○), `이전`/`다음`, 마지막 장 `시작하기!`, 우측 상단 `건너뛰기`·`✕` |
+| **[v1.2] ❓ 상단 `?` 도움말 시트** | 메인 헤더 가족 코드 옆 `?` 원형 버튼(`aria-label="사용법 도움말"`) → `한눈에 보는 사용법` 시트. 맨 위 **`✨ 3장 미니 가이드 다시 보기`**(1장부터 다시), 8개 요약(아이 미션 체크 / 부모님 확인 & PIN 숨김·변경 / 다자녀 & 가족 코드 / 참 잘했어요 달력 / 보상 쿠폰 & 장난감 목표 / 빠른 보너스·차감 / 자정 자동 초기화 & 날짜 이동 / 보상 타이머), 맨 아래 `개인정보처리방침 보기` 링크. 390px 폭에서도 한 줄 유지 |
+| **[v1.2] 👦 아이 프로필 — 이모티콘 20종 + 📷 사진(동그랗게)** | 상단 아이 탭 기본 이모티콘을 동물(🐷) 대신 **아이 얼굴**로: `👦 👧 🧒 👶 🐶` 순서 + `🐱 🐰 🐻 🐼 🦊 🐯 🦁 🐨 🐸 🐥 🐧 🦄 🦕 🦖 🐷` 총 20종(기본 생성 순서 `👦👧🧒👶🐶`, 예전 기록의 `🐷`는 첫 아이부터 `👦`으로 자동 이관). `아이 추가` 모달·`부모님 확인 → 아이 설정`에서 칩 그리드로 탭 선택, `📷 사진 올리기`로 고른 사진은 Canvas로 **가운데 정사각형 크롭 → 160×160 JPEG(품질 0.78)** Data URL로 압축 저장 후 상단 탭에 **24px 원형 사진**(`border-radius:50%; object-fit:cover`)으로 표시. `사진 지우기`로 이모티콘 복귀. 앱 로고·돼지저금통 🐷는 그대로 유지 |
 
 ## 3. 데이터 구조 (localStorage / Firestore 공통)
 
 ```text
-가족:  yd_family_code  yd_parent_pin  yd_children=[{id,name,createdAt},…]  yd_active_child(기기별)
+가족:  yd_family_code  yd_parent_pin  yd_children=[{id,name,avatar,photo?,createdAt},…]  yd_active_child(기기별)  yd_guide_seen(기기별, 미니 가이드 봤음)
 아이:  yd_<id>_quests=[{id,group,title,won,timerOn},…]      미션 목록
        yd_<id>_total_won / earned_total / spent_total        잔액·누적
        yd_<id>_ledger=[{d:"12/30 수 21:05",t:"i"|"o",a,m,k?},…]  용돈내역 (최대 5,000건, k:"bonus"|"deduct")
@@ -89,10 +93,11 @@ yongdon-mission-board/
        yd_<id>_coupon_req=[{id,ts,d,couponId,name},…]         아이의 쿠폰 사용 요청(승인 대기)
        yd_<id>_coupon_log=[{id,ts,d,name,act,memo},…]         쿠폰 내역 (act: issue|use|request|deny, 최대 200건)
 동기화: yd_push = {id,ts,from,childId,childName,questTitle,pendingCount}  확인 대기 알림 이벤트
-기기별(동기화 제외): yd_active_child, yd_device_id, yd_push_seen, yd_is_parent, yd_ts, yd_family_code, yd_created_at
+기기별(동기화 제외): yd_active_child, yd_device_id, yd_push_seen, yd_is_parent, yd_ts, yd_family_code, yd_created_at, yd_guide_seen
 ```
 
 > v1.1 신규 키(`_goal`, `_coupons`, `_coupon_req`, `_coupon_log`, ledger `k`)는 모두 `yd_<아이id>_` 접두사라 자동으로 가족 동기화 대상이며, 아이마다 독립 관리됩니다.
+> v1.2 아이 프로필(`avatar` 이모티콘 / `photo` 160×160 JPEG Data URL 약 10~25KB)은 `yd_children` 안에 함께 저장되며, 사진은 기기 안에 축소 저장되고 외부로 무단 전송되지 않습니다(개인정보처리방침 반영).
 
 Firestore 문서 `/yd_family_boards/{가족코드}`: `{ kv: { "<키>": { v: "<문자열 또는 null>", t: <ms> } }, updatedAt: <ms> }`
 
@@ -104,7 +109,7 @@ cd webapp && python3 -m http.server 8080
 # → 브라우저에서 http://localhost:8080/index.html
 
 # 웹앱 전체 흐름 자동 점검 (온보딩→다자녀→확인 대기→PIN→승인/취소→타이머→내역→날짜→유지→참여→보너스/차감→목표→쿠폰→도장 달력→삭제)
-python3 tools/e2e_test.py          # Playwright(Chromium) 필요 — 실제로 store/screenshots/ 갱신 (01~08)
+python3 tools/e2e_test.py          # Playwright(Chromium) 필요 — 실제로 store/screenshots/ 갱신 (01~10)
 
 # 안드로이드 프로젝트 정적 점검 (XML·리소스·R 참조·파싱 로직·워크플로 등 332개 항목)
 cd android && python3 tools/verify_project.py

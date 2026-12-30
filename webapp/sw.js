@@ -2,7 +2,7 @@
   용돈 미션판 서비스워커 — 오프라인에서도 홈 화면 앱이 열리도록 캐시합니다.
   캐시 버전: 정적 파일이 바뀌면 CACHE_NAME 의 v 숫자를 올려 주세요.
 */
-var CACHE_NAME = "yongdon-mission-v2";
+var CACHE_NAME = "yongdon-mission-v3";
 var PRECACHE = [
   "./",
   "./index.html",

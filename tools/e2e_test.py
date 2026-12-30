@@ -17,6 +17,9 @@
  13) [v1.1] 장난감 목표 게이지 (진행률·달성 축하)
  14) [v1.1] 보상 쿠폰 발급·추가·삭제 / 아이 사용 요청 → 부모님 승인·거절·바로 사용
  15) [v1.1] 월간 '참 잘했어요' 도장 달력 (전체 완료 별·일부 완료 비율·요약·월 이동·날짜 점프)
+ 16) [v1.2] 처음 시작 직후 3장 미니 가이드 자동 표시 (점 인디케이터·이전/다음·시작하기!·새로고침 재노출 안 됨)
+ 17) [v1.2] 상단 ? 도움말 버튼 → 사용법 시트 8섹션·개인정보처리방침 링크·3장 미니 가이드 다시 보기
+ 18) [v1.2] 아이 프로필: 이모티콘 20종 칩 · 사진 올리기(가운데 크롭 160×160 JPEG → 동그란 탭 사진) · 사진 지우기
 
 사용법(예):
   LD_LIBRARY_PATH=... PLAYWRIGHT_BROWSERS_PATH=... python3 tools/e2e_test.py
@@ -26,15 +29,60 @@ import datetime
 import os
 import re
 import socket
+import struct
 import subprocess
 import sys
+import tempfile
 import time
 import traceback
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 WEBAPP = os.path.join(ROOT, "webapp")
 SHOTS = os.path.join(ROOT, "store", "screenshots")
+FAKE_PNG = os.path.join(tempfile.gettempdir(), "yd_fake_avatar.png")
+
+
+def make_fake_avatar_png(path, w=120, h=60):
+    """가운데 정사각형(30..90)만 초록·바깥은 빨강인 120×60 PNG → 가운데 크롭 검증용"""
+    rows = []
+    for _ in range(h):
+        row = bytearray([0])
+        for x in range(w):
+            row += bytes([0, 200, 0]) if 30 <= x < 90 else bytes([230, 20, 20])
+        rows.append(bytes(row))
+    raw = b"".join(rows)
+
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+    png = (b"\x89PNG\r\n\x1a\n"
+           + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+           + chunk(b"IDAT", zlib.compress(raw, 9))
+           + chunk(b"IEND", b""))
+    with open(path, "wb") as f:
+        f.write(png)
+
+
+def header_metrics(page):
+    """상단바(브랜드·가족 코드·? 버튼) 위치 측정"""
+    return page.evaluate("""() => {
+      const r = s => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return {l:b.left, r:b.right, t:b.top, b:b.bottom, w:b.width, h:b.height}; };
+      return { brand:r('.brand'), code:r('#familyCodeChip'), help:r('#helpBtn'), row:r('.topbar-row'), scrollW: document.documentElement.scrollWidth, innerW: window.innerWidth };
+    }""")
+
+
+def assert_header_single_row(page, ok, tag):
+    hm = header_metrics(page)
+    ok(hm["brand"] and hm["code"] and hm["help"], f"{tag}: 헤더 요소(브랜드·가족 코드·? 버튼) 모두 표시")
+    ok(hm["brand"]["r"] <= hm["code"]["l"] + 0.01, f"{tag}: 브랜드와 가족 코드 겹침 없음")
+    ok(hm["code"]["r"] <= hm["help"]["l"] + 0.01, f"{tag}: 가족 코드와 ? 버튼 겹침 없음")
+    ok(hm["help"]["r"] <= hm["row"]["r"] + 0.5, f"{tag}: ? 버튼이 헤더 안에 들어옴")
+    centers = [round((hm[k]["t"] + hm[k]["b"]) / 2, 1) for k in ("brand", "code", "help")]
+    ok(max(centers) - min(centers) <= 4, f"{tag}: 한 줄 정렬 (세로 중심 {centers})")
+    ok(hm["row"]["h"] <= 44, f"{tag}: 줄바꿈 없음 (행 높이 {hm['row']['h']:.1f}px)")
+    ok(hm["scrollW"] <= hm["innerW"], f"{tag}: 가로 넘침 없음 ({hm['scrollW']} ≤ {hm['innerW']})")
 
 if os.environ.get("PW_LIBS"):
     sys.path.insert(0, os.environ["PW_LIBS"])
@@ -112,15 +160,66 @@ def run_main_flow(browser, url):
     ok(page.locator(".mission-item.state-none").count() == 6, "모든 미션 초기 상태 none")
     ok(page.locator("#timerCard.locked").count() == 1 and not page.is_enabled("#timerStartBtn"), "보상 타이머 초기 잠김")
 
+    # ── [v1.2] 처음 시작 직후 3장 미니 가이드 자동 표시 ──
+    page.wait_for_timeout(500)
+    ok(page.is_visible("#guideModal.open"), "새 가족 만들기 직후 3장 미니 가이드 자동 표시")
+    g1 = page.inner_text("#guideSlides .guide-slide.active")
+    ok(page.locator("#guideSlides .guide-slide.active").count() == 1 and "미션 체크" in g1 and "부모님 승인" in g1, "가이드 1장: 🐷 미션 체크 → 부모님 승인!")
+    ok("확인 대기" in g1 and "부모님 확인" in g1 and "돼지저금통" in g1, "가이드 1장 안내 문구 (확인 대기 · 부모님 확인 · 돼지저금통)")
+    ok(page.locator("#guideDots .guide-dot").count() == 3, "가이드 점 인디케이터 3개")
+    ok(page.locator("#guideDots .guide-dot.active").count() == 1 and "active" in (page.locator("#guideDots .guide-dot").nth(0).get_attribute("class") or ""), "1장: 점 인디케이터 첫 번째 활성")
+    ok(page.inner_text("#guideStepText").strip() == "1 / 3", "가이드 장 표시 1 / 3")
+    ok(page.is_disabled("#guidePrevBtn"), "1장: 이전 버튼 비활성")
+    ok(page.inner_text("#guideNextBtn").strip() == "다음", "1장: 다음 버튼")
+    ok(page.is_visible("#guideSkipBtn") and page.is_visible("#guideModal .guide-close"), "우측 상단 건너뛰기·× 버튼 표시")
+    page.wait_for_timeout(2000)   # 시작 축하 팝업이 사라진 뒤 스크린샷
+    page.screenshot(path=os.path.join(SHOTS, "09-mini-guide.png"))
+    page.click("#guideNextBtn")
+    page.wait_for_timeout(300)
+    g2 = page.inner_text("#guideSlides .guide-slide.active")
+    ok("다자녀" in g2 and "가족 코드" in g2 and "+ 아이 추가" in g2, "2장: 👨‍👩‍👧‍👦 우리 집 다자녀 & 가족 코드")
+    ok(page.inner_text("#guideStepText").strip() == "2 / 3" and "active" in (page.locator("#guideDots .guide-dot").nth(1).get_attribute("class") or ""), "2장: 점 인디케이터 두 번째 활성")
+    ok(page.is_enabled("#guidePrevBtn"), "2장: 이전 버튼 활성")
+    page.click("#guideNextBtn")
+    page.wait_for_timeout(300)
+    g3 = page.inner_text("#guideSlides .guide-slide.active")
+    ok("달력" in g3 and "쿠폰" in g3 and "보너스" in g3 and "차감" in g3, "3장: 📅 달력 · 🎟️ 쿠폰 · ⭐ 보너스/차감")
+    ok(page.inner_text("#guideNextBtn").strip() == "시작하기!", "3장: 마지막 버튼 '시작하기!'")
+    ok("active" in (page.locator("#guideDots .guide-dot").nth(2).get_attribute("class") or ""), "3장: 점 인디케이터 세 번째 활성")
+    page.click("#guidePrevBtn")
+    page.wait_for_timeout(250)
+    ok(page.inner_text("#guideStepText").strip() == "2 / 3" and page.inner_text("#guideNextBtn").strip() == "다음", "이전 버튼 → 2장으로 복귀")
+    page.click("#guideNextBtn")
+    page.wait_for_timeout(250)
+    page.click("#guideNextBtn")   # 시작하기!
+    page.wait_for_timeout(300)
+    ok(not page.is_visible("#guideModal.open"), "시작하기! → 가이드 닫힘")
+    ok(page.evaluate("localStorage.getItem('yd_guide_seen')") == "1", "yd_guide_seen 저장")
+    ok(page.locator("#childTabs .child-tab").first.locator(".tab-emoji").inner_text().strip() == "👦", "첫 아이 기본 이모티콘 👦 (🐷 아님)")
+    ok(page.is_visible("#helpBtn") and page.get_attribute("#helpBtn", "aria-label") == "사용법 도움말", "상단 ? 도움말 버튼 표시 (aria-label=사용법 도움말)")
+    assert_header_single_row(page, ok, "390×844 헤더")
+
     # 2) 다자녀 추가
     page.click("#addChildTabBtn")
-    page.wait_for_timeout(200)
+    page.wait_for_timeout(250)
+    ok(page.is_visible("#addChildModal.open"), "아이 추가 모달 열림")
+    ok(page.locator("#addChildAvatarPicker .avatar-chip").count() == 20, "아이 추가 모달: 이모티콘 20종 칩")
+    avatars = [c.get_attribute("data-avatar") for c in page.locator("#addChildAvatarPicker .avatar-chip").all()]
+    ok(avatars[:5] == ["👦", "👧", "🧒", "👶", "🐶"], f"이모티콘 앞 5종 순서 👦👧🧒👶🐶 — {avatars[:5]}")
+    ok("🐷" in avatars and "🦄" in avatars and "🦕" in avatars, "이모티콘에 귀여운 동물·캐릭터 포함 (🐷 🦄 🦕)")
+    ok(page.locator("#addChildAvatarPicker .avatar-chip.active").get_attribute("data-avatar") == "👧", "두 번째 아이 기본 이모티콘 👧 자동 선택")
+    ok(page.is_visible("#addChildPhotoBtn") and page.locator("#addChildPhotoInput").count() == 1 and page.get_attribute("#addChildPhotoInput", "accept") == "image/*", "아이 추가 모달: 📷 사진 올리기 버튼·image/* 입력")
+    page.locator("#addChildAvatarPicker .avatar-chip[data-avatar='🐰']").click()
+    page.wait_for_timeout(150)
+    ok(page.locator("#addChildAvatarPicker .avatar-chip.active").get_attribute("data-avatar") == "🐰" and page.inner_text("#addChildAvatarPreview").strip() == "🐰", "칩 탭 → 선택 이모티콘 🐰 · 미리보기 반영")
     page.fill("#addChildName", "지민")
     page.click("#addChildConfirmBtn")
     page.wait_for_timeout(400)
     tabs = page.locator("#childTabs .child-tab")
     ok(tabs.count() == 2, "아이 2명 탭 표시")
     ok("지민" in page.locator("#childTabs .child-tab.active").inner_text(), "새 아이 '지민' 탭이 활성")
+    ok(tabs.nth(1).locator(".tab-emoji").inner_text().strip() == "🐰", "지민 탭: 고른 이모티콘 🐰 표시")
+    ok(page.evaluate("JSON.parse(localStorage.getItem('yd_children'))[1].avatar") == "🐰", "yd_children[1].avatar = 🐰 저장")
     ok(page.inner_text("#balanceText").strip() == "0원", "지민 잔액 0원 (독립)")
     ok(page.locator(".mission-item").count() == 6, "지민 미션판 6개 (독립)")
 
@@ -338,6 +437,42 @@ def run_main_flow(browser, url):
     ok(page.inner_text("#balanceText").strip() == "150원", "새로고침 → 잔액 150원 유지")
     ok(page.inner_text("#rewardNameText").strip() == "게임", "새로고침 → 보상 이름 '게임' 유지")
     ok(page.inner_text("#timerDisplay").strip() == "30:00", "새로고침 → 타이머 30:00")
+    ok(not page.is_visible("#guideModal.open"), "새로고침 후 3장 미니 가이드 자동 재노출 안 됨")
+    assert_header_single_row(page, ok, "새로고침 390×844 헤더")
+
+    # ── [v1.2] 상단 ? 도움말 버튼 → 한눈에 보는 사용법 시트 ──
+    page.click("#helpBtn")
+    page.wait_for_timeout(450)
+    ok(page.is_visible("#helpModal.open"), "상단 ? 버튼 → 사용법 시트 열림")
+    ok(page.inner_text("#guideReplayBtn").strip() == "✨ 3장 미니 가이드 다시 보기", "사용법 시트 맨 위: '✨ 3장 미니 가이드 다시 보기' 버튼")
+    items = page.locator("#helpList .help-item")
+    ok(items.count() == 8, f"사용법 섹션 8개 ({items.count()})")
+    help_text = page.inner_text("#helpModal")
+    for kw in ["아이 미션 체크", "부모님 확인", "PIN 숨김", "변경", "다자녀", "가족 코드", "참 잘했어요 달력", "보상 쿠폰", "장난감 목표", "빠른 보너스", "차감", "자정 자동 초기화", "날짜 이동", "보상 타이머"]:
+        ok(kw in help_text, f"사용법 시트에 '{kw}' 요약 포함")
+    link = page.locator("#helpModal a.help-privacy-link")
+    ok(link.count() == 1 and "privacy-policy.html" in (link.get_attribute("href") or "") and link.inner_text().strip() == "개인정보처리방침 보기", "맨 아래 개인정보처리방침 보기 링크 (privacy-policy.html)")
+    page.screenshot(path=os.path.join(SHOTS, "10-help-sheet.png"))
+    page.click("#guideReplayBtn")
+    page.wait_for_timeout(400)
+    ok(not page.is_visible("#helpModal.open") and page.is_visible("#guideModal.open"), "미니 가이드 다시 보기 → 사용법 시트 닫히고 가이드 열림")
+    ok(page.inner_text("#guideStepText").strip() == "1 / 3" and "미션 체크" in page.inner_text("#guideSlides .guide-slide.active"), "다시 보기 → 가이드 1장부터 다시 시작")
+    ok(page.is_disabled("#guidePrevBtn"), "다시 본 가이드 1장: 이전 비활성")
+    page.click("#guideNextBtn")
+    page.wait_for_timeout(250)
+    page.click("#guideNextBtn")
+    page.wait_for_timeout(250)
+    ok(page.inner_text("#guideNextBtn").strip() == "시작하기!", "다시 본 가이드도 3장 마지막 '시작하기!'")
+    page.click("#guideSkipBtn")
+    page.wait_for_timeout(300)
+    ok(not page.is_visible("#guideModal.open") and page.is_visible("#boardView"), "건너뛰기 → 가이드 닫힘")
+    page.click("#helpBtn")
+    page.wait_for_timeout(350)
+    ok(page.is_visible("#helpModal.open"), "? 버튼 다시 → 사용법 시트 열림")
+    page.click("#helpModal .close-btn")
+    page.wait_for_timeout(250)
+    ok(not page.is_visible("#helpModal.open"), "사용법 시트 ✕ 닫기")
+
 
     # PIN 변경 반영 확인 (새 PIN만 통과)
     page.click("#parentBtn")
@@ -348,6 +483,41 @@ def run_main_flow(browser, url):
     enter_pin(page, "5678")
     page.wait_for_timeout(400)
     ok(page.is_visible("#parentModal.open"), "변경한 PIN 5678로 진입")
+
+    # ── [v1.2] 아이 프로필: 이모티콘 20종 칩 · 사진 올리기(가운데 크롭 → 동그란 원형 사진) ──
+    ok(page.locator("#childAvatarPicker .avatar-chip").count() == 20, "부모님 확인 아이 설정: 이모티콘 20종 칩")
+    ok(page.locator("#childAvatarPicker .avatar-chip.active").get_attribute("data-avatar") == "👦", "도현 현재 이모티콘 👦 칩 활성")
+    ok(page.is_visible("#childPhotoBtn") and page.locator("#childPhotoInput").count() == 1 and page.get_attribute("#childPhotoInput", "accept") == "image/*", "아이 설정: 📷 사진 올리기 버튼·image/* 입력")
+    page.locator("#childAvatarPicker .avatar-chip[data-avatar='🦊']").click()
+    page.wait_for_timeout(300)
+    ok(page.locator("#childTabs .child-tab.active .tab-emoji").inner_text().strip() == "🦊", "칩 탭 → 도현 탭 이모티콘 🦊")
+    page.locator("#childAvatarPicker .avatar-chip[data-avatar='👦']").click()
+    page.wait_for_timeout(300)
+    ok(page.locator("#childTabs .child-tab.active .tab-emoji").inner_text().strip() == "👦", "칩 탭 → 이모티콘 👦로 되돌림")
+    page.set_input_files("#childPhotoInput", FAKE_PNG)
+    page.wait_for_timeout(900)
+    pdata = page.evaluate("""() => { const k = JSON.parse(localStorage.getItem('yd_children')).find(c => c.name === '도현'); return k.photo || ''; }""")
+    ok(pdata.startswith("data:image/jpeg;base64,"), "사진 올리기 → JPEG Data URL 저장")
+    ok(0 < len(pdata) < 40000, f"사진 Data URL 가볍게 압축 ({len(pdata)}자 < 40,000)")
+    ph = page.evaluate("""() => {
+      const img = document.querySelector('#childTabs .child-tab.active img.tab-photo');
+      if (!img) return null;
+      const st = getComputedStyle(img); const b = img.getBoundingClientRect();
+      return { radius: st.borderRadius, fit: st.objectFit, w: img.naturalWidth, h: img.naturalHeight, bw: b.width, bh: b.height };
+    }""")
+    ok(ph is not None and ph["w"] == 160 and ph["h"] == 160, f"사진 → 160×160 리사이즈 ({ph and (ph['w'], ph['h'])})")
+    ok(ph is not None and ph["radius"] == "50%" and ph["fit"] == "cover", f"탭 사진 동그랗게 (border-radius {ph and ph['radius']}, object-fit {ph and ph['fit']})")
+    ok(ph is not None and 22 <= ph["bw"] <= 24.5 and 22 <= ph["bh"] <= 24.5, f"탭 사진 크기 24px ({ph and round(ph['bw'], 1)}×{ph and round(ph['bh'], 1)})")
+    ok(page.locator("#childTabs .child-tab.active .tab-emoji").count() == 0, "사진이 있으면 이모티콘 대신 동그란 사진 표시")
+    crop = page.evaluate("""async (u) => {
+      const img = new Image(); img.src = u; await img.decode();
+      const c = document.createElement('canvas'); c.width = 160; c.height = 160;
+      const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0);
+      return Array.from(ctx.getImageData(20, 80, 1, 1).data).slice(0, 3);
+    }""", pdata)
+    ok(crop[1] > 140 and crop[0] < 90, f"가운데 정사각형 크롭 확인 (바깥 빨강 대신 가운데 초록 픽셀 {crop})")
+    ok(page.is_visible("#childPhotoClearBtn") and page.inner_text("#childPhotoBtn").strip() == "📷 사진 바꾸기", "사진 등록 후 '사진 지우기' 버튼 표시")
+    ok(page.locator("#childAvatarPreview img").count() == 1, "부모님 패널 미리보기에도 동그란 사진 표시")
 
     # ── 12) [v1.1] 빠른 보너스 / 차감 (한 줄 메모) ──
     ok(page.is_visible("#bonusSection"), "부모님 패널: 빠른 보너스/차감 섹션 표시")
@@ -557,6 +727,9 @@ def run_main_flow(browser, url):
     page.reload(wait_until="domcontentloaded")
     page.wait_for_timeout(900)
     ok(page.is_visible("#boardView"), "달력 준비: 새로고침 후 미션판")
+    ok(page.locator("#childTabs .child-tab.active img.tab-photo").count() == 1, "새로고침 → 프로필 사진 탭 유지")
+    ok(page.locator("#childTabs .child-tab")
+         .nth(1).locator(".tab-emoji").inner_text().strip() == "🐰", "새로고침 → 지민 이모티콘 🐰 유지")
     ok(page.inner_text("#balanceText").strip() == "550원", "새로고침 → 잔액 550원 유지")
     ok(page.inner_text("#doneCount").strip() == "2", "새로고침 → 오늘 승인 2건 유지")
     ok(page.locator("#goalCard.achieved").count() == 1 and "공룡 인형" in page.inner_text("#goalName"), "새로고침 → 장난감 목표 유지")
@@ -620,11 +793,19 @@ def run_main_flow(browser, url):
     enter_pin(page, "5678")
     page.wait_for_timeout(450)
     ok(page.is_visible("#parentModal.open"), "삭제 전 부모님 패널 재진입")
+    # ── [v1.2] 사진 지우기 → 이모티콘 복귀 ──
+    ok(page.is_visible("#childPhotoClearBtn"), "사진이 있는 아이: '사진 지우기' 버튼 표시")
+    page.click("#childPhotoClearBtn")
+    page.wait_for_timeout(400)
+    ok(page.locator("#childTabs .child-tab.active img.tab-photo").count() == 0 and page.locator("#childTabs .child-tab.active .tab-emoji").inner_text().strip() == "👦", "사진 지우기 → 이모티콘 👦 복귀")
+    pr = page.evaluate("""() => { const k = JSON.parse(localStorage.getItem('yd_children')).find(c => c.name === '도현'); return { photo: k.photo || null, avatar: k.avatar }; }""")
+    ok(pr["photo"] is None and pr["avatar"] == "👦", f"사진 지우기 → yd_children photo 제거 · avatar 유지 ({pr})")
+    ok(page.locator("#childPhotoClearBtn").count() == 1 and not page.is_visible("#childPhotoClearBtn"), "사진 지운 뒤 '사진 지우기' 버튼 숨김")
     page.click("#deleteFamilyBtn")
     page.wait_for_timeout(900)
     ok(page.is_visible("#onboardingView"), "가족 데이터 삭제 → 온보딩으로 복귀")
     left = page.evaluate("Object.keys(localStorage).filter(k => k.indexOf('yd_') === 0).length")
-    ok(left == 0, f"가족 데이터 삭제 → yd_ 키 0개 (남은 키 {left})")
+    ok(left == 0, f"가족 데이터 삭제 → yd_ 키 0개 (남은 키 {left}) — 미니 가이드 '봤음'도 초기화")
 
     ok(len(console_errors) == 0, f"콘솔/페이지 오류 없음 (오류: {console_errors[:3]})")
     ctx.close()
@@ -657,6 +838,15 @@ def run_join_flow(browser, url):
     ok(page.is_visible("#boardView"), "가족 코드 참여 → 미션판 진입")
     ok(page.inner_text("#familyCodeText").strip() == "ABC234", "입력한 가족 코드 대문자 정규화 표시")
 
+    # ── [v1.2] 가족 코드로 참여 직후에도 3장 미니 가이드 자동 표시 ──
+    page.wait_for_timeout(500)
+    ok(page.is_visible("#guideModal.open"), "가족 코드 참여 직후에도 3장 미니 가이드 자동 표시")
+    ok(page.inner_text("#guideStepText").strip() == "1 / 3" and "미션 체크" in page.inner_text("#guideSlides .guide-slide.active"), "참여 직후 가이드 1장부터 시작")
+    page.click("#guideSkipBtn")
+    page.wait_for_timeout(300)
+    ok(not page.is_visible("#guideModal.open") and page.evaluate("localStorage.getItem('yd_guide_seen')") == "1", "건너뛰기 → 가이드 닫힘 · yd_guide_seen 저장")
+    assert_header_single_row(page, ok, "참여 390×844 헤더")
+
     # 최대 5명까지 추가
     for nm in ["수아", "민준", "서연", "하준"]:
         page.click("#addChildTabBtn")
@@ -665,6 +855,8 @@ def run_join_flow(browser, url):
         page.click("#addChildConfirmBtn")
         page.wait_for_timeout(300)
     ok(page.locator("#childTabs .child-tab").count() == 5, "아이 5명 탭")
+    five = [page.locator("#childTabs .child-tab").nth(i).locator(".tab-emoji").inner_text().strip() for i in range(5)]
+    ok(five == ["👦", "👧", "🧒", "👶", "🐶"], f"아이 5명 기본 이모티콘 순서 👦👧🧒👶🐶 — {five}")
     ok(not page.is_enabled("#addChildTabBtn") and "최대 5명" in page.inner_text("#addChildTabBtn"), "5명 도달 → 추가 버튼 비활성")
     ok(page.evaluate("JSON.parse(localStorage.getItem('yd_children')).length") == 5, "yd_children 5명 저장")
     ok(len(errors) == 0, f"참여 흐름 페이지 오류 없음 ({errors[:2]})")
@@ -673,6 +865,7 @@ def run_join_flow(browser, url):
 
 def main():
     os.makedirs(SHOTS, exist_ok=True)
+    make_fake_avatar_png(FAKE_PNG)
     port = free_port()
     url = f"http://127.0.0.1:{port}"
     srv = subprocess.Popen(

@@ -80,7 +80,7 @@
 |---|---|---|---|
 | 앱 아이콘 | 512×512 PNG (32비트, 알파 허용) | `store/icon-512x512.png` | ✅ 512×512 PNG |
 | 그래픽 이미지 (Feature graphic) | 1024×500 PNG/JPEG | `store/feature-graphic-1024x500.png` | ✅ 1024×500 PNG |
-| 휴대폰 스크린샷 | 2~8장, 각 변 320~3840px | `store/screenshots/` | ✅ 8장 (780×1688 px, 390×844 @2x) |
+| 휴대폰 스크린샷 | 2~8장, 각 변 320~3840px | `store/screenshots/` | ✅ 10장 촬영 (780×1688 px, 390×844 @2x) — Play Console 등록은 최대 8장이라 아래 추천 8장으로 골라 등록 |
 | 태블릿 스크린샷 | 선택 | — | 필요 시 반응형 화면(최대 폭 760px 중앙 정렬)으로 추가 촬영 가능 |
 
 ### 스크린샷 목록 (Play Console 표시 순서 추천)
@@ -93,6 +93,10 @@
 6. `06-calendar-stamps.png` — 월간 '참 잘했어요' 도장 달력: 황금 별(전체 완료)·체크 도장+비율(일부 완료)·요약 카드
 7. `07-coupons-goal.png` — 보상 쿠폰함 + 장난감 목표 게이지(달성 축하) + 쿠폰 발급/사용 내역
 8. `08-bonus-deduct.png` — 부모님 확인 패널의 빠른 보너스/차감(+·- 버튼, 금액, 한 줄 메모) 입력 화면
+9. `09-mini-guide.png` — 처음 시작 직후 3장 미니 가이드 (1장: 🐷 미션 체크 → 부모님 승인!)
+10. `10-help-sheet.png` — 상단 `?` 버튼을 누르면 열리는 `한눈에 보는 사용법` 시트
+
+> Play Console 은 최대 8장까지 등록할 수 있어요. 추천 8장: `01-onboarding` · `02-board` · `09-mini-guide` · `03-parent-pin-masked` · `06-calendar-stamps` · `07-coupons-goal` · `08-bonus-deduct` · `10-help-sheet` (나머지 `04-money-ledger` · `05-pin-keypad` 는 예비).
 
 ---
 
@@ -169,7 +173,7 @@ Play Console 은 개인정보처리방침 **공개 URL**을 요구합니다. **v
 - [ ] 짧은 설명·긴 설명 (2번 그대로 복사)
 - [ ] 앱 아이콘 512×512: `store/icon-512x512.png`
 - [ ] 그래픽 이미지: `store/feature-graphic-1024x500.png`
-- [ ] 스크린샷 8장: `store/screenshots/01~08*.png` (Play Console 스크린샷은 최대 8장까지 등록 가능)
+- [ ] 스크린샷 8장 선택 등록: `store/screenshots/01~10*.png` 중 추천 8장 (위 '추천 8장' 참고 — Play Console 최대 8장)
 
 ### D. AAB 빌드 & 업로드
 - [ ] 업로드 키스토어 생성 (`android/README.md` 의 '릴리스 서명 준비')

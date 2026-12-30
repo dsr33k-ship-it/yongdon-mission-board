@@ -56,7 +56,7 @@
     if (!key || key.indexOf("yd_") !== 0) return false;
     if (key === "yd_active_child" || key === "yd_device_id" || key === "yd_push_seen" ||
         key === "yd_is_parent" || key === "yd_ts" || key === "yd_family_code" ||
-        key === "yd_created_at") return false;
+        key === "yd_created_at" || key === "yd_guide_seen") return false;
     return true;
   }
 
