@@ -1,0 +1,75 @@
+# ─────────────────────────────────────────────────────────────
+#  용돈 미션판 — GitHub Pages 무료 배포 (웹앱 + 개인정보처리방침)
+# ─────────────────────────────────────────────────────────────
+#  main 브랜치에 push 될 때마다 자동으로:
+#    1) webapp/ 전체를 사이트 루트로 준비
+#    2) legal/privacy-policy.html 을 /privacy-policy.html 로 함께 준비
+#    3) GitHub Pages 로 배포
+#
+#  배포 주소:
+#    웹앱          https://dsr33k-ship-it.github.io/yongdon-mission-board/
+#    개인정보방침   https://dsr33k-ship-it.github.io/yongdon-mission-board/privacy-policy.html
+#
+#  ※ 저장소 Settings → Pages → Build and deployment → Source 는 "GitHub Actions" 로 설정돼 있어야 합니다.
+# ─────────────────────────────────────────────────────────────
+name: Deploy web app to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "webapp/**"
+      - "legal/privacy-policy.html"
+      - ".github/workflows/deploy-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Assemble site
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Assemble site (webapp at root + privacy policy)
+        run: |
+          set -euo pipefail
+          rm -rf _site
+          mkdir -p _site/legal
+          cp -R webapp/. _site/
+          cp legal/privacy-policy.html _site/privacy-policy.html
+          cp legal/privacy-policy.html _site/legal/privacy-policy.html
+          test -f _site/index.html
+          test -f _site/privacy-policy.html
+          test -f _site/app.js
+          ls -la _site
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
